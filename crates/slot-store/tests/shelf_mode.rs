@@ -59,3 +59,14 @@ fn the_gba_shelf_last_used_round_trips() {
     assert!(slot_store::read_slot_state(d.path()).gba_video);
     assert!(!slot_store::SlotState::default().gba_video);
 }
+
+#[test]
+fn mixed_shelf_mode_survives_a_restart() {
+    let d = card();
+    let s = SlotState {
+        shelf_mode: ShelfMode::Mixed,
+        ..SlotState::default()
+    };
+    write_slot_state(d.path(), &s).unwrap();
+    assert_eq!(read_slot_state(d.path()).shelf_mode, ShelfMode::Mixed);
+}

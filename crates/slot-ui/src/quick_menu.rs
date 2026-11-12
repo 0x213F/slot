@@ -998,6 +998,7 @@ pub enum QuickValue {
     Http,
     All,
     Collections,
+    Mixed,
     OneShelf,
     Shelves,
     Both,
@@ -1006,7 +1007,7 @@ pub enum QuickValue {
 }
 
 impl QuickValue {
-    pub const ALL: [QuickValue; 57] = [
+    pub const ALL: [QuickValue; 58] = [
         QuickValue::Speed1_5,
         QuickValue::Speed2,
         QuickValue::Speed3,
@@ -1059,6 +1060,7 @@ impl QuickValue {
         QuickValue::Http,
         QuickValue::All,
         QuickValue::Collections,
+        QuickValue::Mixed,
         QuickValue::OneShelf,
         QuickValue::Shelves,
         QuickValue::Both,
@@ -1118,6 +1120,7 @@ impl QuickValue {
             QuickValue::Hide => "Hide",
             QuickValue::All => "All",
             QuickValue::Collections => "Collections",
+            QuickValue::Mixed => "Mixed",
             QuickValue::OneShelf => "One Shelf",
             QuickValue::Shelves => "Shelves",
             QuickValue::Both => "Both",

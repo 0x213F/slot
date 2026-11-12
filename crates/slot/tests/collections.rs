@@ -268,6 +268,56 @@ fn flip_shelf_mode(a: &mut App) {
     }
 }
 
+fn flip_shelf_mode_back(a: &mut App) {
+    open_shelf_mode(a);
+    press(a, Btn::Left);
+    for _ in 0..3 {
+        press(a, Btn::B);
+    }
+}
+
+fn mixed_mode(state: SlotState) -> SlotState {
+    SlotState {
+        shelf_mode: ShelfMode::Mixed,
+        ..state
+    }
+}
+
+#[test]
+fn mixed_mode_puts_every_system_on_one_row() {
+    let d = bare_card();
+    let mut a = boot_with(d.path(), mixed_mode(SlotState::default()));
+    assert_eq!(a.shelf_stems(), ["Apotris", "Catrap", "Drill Dozer"]);
+    press(&mut a, Btn::R1);
+    press(&mut a, Btn::L1);
+    assert_eq!(a.shelf_stems(), ["Apotris", "Catrap", "Drill Dozer"]);
+}
+
+#[test]
+fn mixed_mode_keeps_favorites_beside_all_games() {
+    let d = card();
+    let mut a = boot_with(d.path(), mixed_mode(one_favorite()));
+    let seen = row(&mut a);
+    assert!(seen.iter().any(|n| n == "Favorites"), "{seen:?}");
+    assert!(seen.iter().any(|n| n == "All Games"), "{seen:?}");
+    go_to(&mut a, "All Games");
+    assert_eq!(a.shelf_stems(), ["Apotris", "Catrap", "Drill Dozer"]);
+    assert!(
+        !seen.iter().any(|n| n == "Game Boy Advance" || n == "Game Boy"),
+        "{seen:?}"
+    );
+}
+
+#[test]
+fn leaving_mixed_mode_goes_back_to_system_shelves() {
+    let d = card();
+    let mut a = boot_with(d.path(), mixed_mode(SlotState::default()));
+    flip_shelf_mode(&mut a);
+    assert_eq!(read_slot_state(d.path()).shelf_mode, ShelfMode::All);
+    go_to(&mut a, "Game Boy");
+    assert_eq!(a.shelf_stems(), ["Catrap"]);
+}
+
 #[test]
 fn collections_mode_flattens_collections_into_the_row() {
     let d = card();
@@ -314,7 +364,7 @@ fn changing_shelf_mode_keeps_the_shelf_when_it_still_exists() {
     assert_eq!(a.shelf_platform_name(), Some("Puzzlers"));
     flip_shelf_mode(&mut a);
     assert_eq!(a.shelf_platform_name(), Some("Puzzlers"));
-    flip_shelf_mode(&mut a);
+    flip_shelf_mode_back(&mut a);
     go_to(&mut a, "Game Boy Advance");
     flip_shelf_mode(&mut a);
     assert_eq!(a.shelf_platform_name(), Some("Favorites"));
@@ -351,7 +401,12 @@ fn the_shelf_mode_row_reads_and_cycles() {
     );
     assert_eq!(read_slot_state(d.path()).shelf_mode, ShelfMode::Collections);
     press(&mut a, Btn::Right);
+    assert_eq!(a.quick_value(QuickRow::ShelfMode), Some(QuickValue::Mixed));
+    assert_eq!(read_slot_state(d.path()).shelf_mode, ShelfMode::Mixed);
+    press(&mut a, Btn::Right);
     assert_eq!(a.quick_value(QuickRow::ShelfMode), Some(QuickValue::All));
+    press(&mut a, Btn::Left);
+    assert_eq!(a.quick_value(QuickRow::ShelfMode), Some(QuickValue::Mixed));
 }
 
 fn on_puzzlers(d: &TempDir) -> App {

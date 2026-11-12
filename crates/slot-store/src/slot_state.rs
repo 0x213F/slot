@@ -38,6 +38,8 @@ pub enum ShelfMode {
     #[default]
     All,
     Collections,
+    /// Josh's mod: every game on one A-Z row (GBA, GBC and GB mixed), no L1/R1 needed.
+    Mixed,
 }
 
 impl ShelfMode {
@@ -45,6 +47,7 @@ impl ShelfMode {
         match self {
             ShelfMode::All => "all",
             ShelfMode::Collections => "collections",
+            ShelfMode::Mixed => "mixed",
         }
     }
 
@@ -52,6 +55,7 @@ impl ShelfMode {
         match value {
             "all" => Some(ShelfMode::All),
             "collections" => Some(ShelfMode::Collections),
+            "mixed" => Some(ShelfMode::Mixed),
             _ => None,
         }
     }

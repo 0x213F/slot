@@ -1269,10 +1269,7 @@ impl App {
         } else if !app.shelves[RECENTS_AT].1.carts.is_empty() {
             app.shelf_at = RECENTS_AT;
         }
-        let hidden = matches!(
-            (app.state.shelf_mode, app.shelves[app.shelf_at].0),
-            (ShelfMode::Collections, Rack::Of(_))
-        );
+        let hidden = app.hides(app.shelves[app.shelf_at].0);
         if hidden {
             if let Some(to) = (0..app.shelves.len()).find_map(|at| app.row_target(at)) {
                 app.shelf_at = to;
@@ -1526,7 +1523,7 @@ impl App {
 
     fn row_seat(&self, at: usize) -> usize {
         match (self.state.shelf_mode, self.shelves[at].0) {
-            (ShelfMode::All, Rack::Collection(_)) => FAVORITES_AT,
+            (ShelfMode::All | ShelfMode::Mixed, Rack::Collection(_)) => FAVORITES_AT,
             (_, Rack::Of(Platform::Gbav)) => self.rack_at(Rack::Of(Platform::Gba)).unwrap_or(at),
             _ => at,
         }
@@ -1538,9 +1535,11 @@ impl App {
             return (at == self.kid_shelf_at()).then_some(at);
         }
         match (self.state.shelf_mode, rack) {
+            (ShelfMode::Mixed, Rack::AllGames) => (!shelf.carts.is_empty()).then_some(at),
             (_, Rack::AllGames) => None,
-            (ShelfMode::All, Rack::Collection(_)) => None,
-            (ShelfMode::All, Rack::Favorites) => self.stack_landing(),
+            (ShelfMode::Mixed, Rack::Of(_)) => None,
+            (ShelfMode::All | ShelfMode::Mixed, Rack::Collection(_)) => None,
+            (ShelfMode::All | ShelfMode::Mixed, Rack::Favorites) => self.stack_landing(),
             (ShelfMode::Collections, Rack::Of(_)) if !self.shows_systems() => None,
             (_, Rack::Of(Platform::Gbav)) => None,
             (_, Rack::Of(Platform::Gba)) => self.video_landing(),
@@ -1622,7 +1621,7 @@ impl App {
     fn flip_stack(&mut self, by: i32) {
         let stack = match self.shelves[self.shelf_at].0 {
             Rack::Of(Platform::Gba | Platform::Gbav) => self.video_stack(),
-            _ if self.state.shelf_mode != ShelfMode::All => return,
+            _ if !self.stacks() => return,
             _ => self.stack(),
         };
         let Some(pos) = stack.iter().position(|&at| at == self.shelf_at) else {
@@ -1641,7 +1640,7 @@ impl App {
             self.shelves[self.shelf_at].0,
             Rack::Favorites | Rack::Collection(_)
         );
-        if on_stack && self.state.shelf_mode == ShelfMode::All {
+        if on_stack && self.stacks() {
             if let Some(at) = self.stack_landing() {
                 return at;
             }
@@ -1649,13 +1648,26 @@ impl App {
         self.next_shelf(1).unwrap_or(0)
     }
 
+    /// Favorites and collections stack behind one spot in the row (All and Mixed modes).
+    fn stacks(&self) -> bool {
+        matches!(self.state.shelf_mode, ShelfMode::All | ShelfMode::Mixed)
+    }
+
+    /// A rack the current shelf mode keeps out of the row.
+    fn hides(&self, rack: Rack) -> bool {
+        match (self.state.shelf_mode, rack) {
+            (ShelfMode::Collections, Rack::Of(_)) => true,
+            (ShelfMode::Mixed, Rack::Of(_)) => true,
+            (ShelfMode::Mixed, Rack::AllGames) => false,
+            (_, Rack::AllGames) => true,
+            _ => false,
+        }
+    }
+
     fn set_shelf_mode(&mut self, mode: ShelfMode) {
         self.state.shelf_mode = mode;
         let here = self.shelf_at;
-        let stays = match (mode, self.shelves[here].0) {
-            (ShelfMode::Collections, Rack::Of(_)) => false,
-            _ => !self.shelves[here].1.carts.is_empty(),
-        };
+        let stays = !self.hides(self.shelves[here].0) && !self.shelves[here].1.carts.is_empty();
         if !stays {
             if let Some(to) = (0..self.shelves.len()).find_map(|at| self.row_target(at)) {
                 self.land_on(to);
@@ -1838,7 +1850,7 @@ impl App {
     }
 
     fn after_emptied(&self, at: usize) -> usize {
-        if self.state.shelf_mode == ShelfMode::All {
+        if self.stacks() {
             let stack = self.stack();
             if let Some(&to) = stack
                 .iter()
@@ -2154,7 +2166,7 @@ impl App {
 
     fn selecting_input(&mut self, action: Action, now: Millis) {
         use crate::editing::Edit;
-        let all = self.state.shelf_mode == ShelfMode::All;
+        let all = self.stacks();
         match action {
             Action::GbaDown(Btn::A) => {
                 if let (Some(game), Some(edit)) = (self.selected_game(), self.edit.as_mut()) {
@@ -2313,8 +2325,7 @@ impl App {
             ));
         }
         let name = self.collections[i].name.clone();
-        let hidden = self.state.shelf_mode == ShelfMode::Collections
-            && matches!(self.shelves[from.shelf].0, Rack::Of(_));
+        let hidden = self.hides(self.shelves[from.shelf].0);
         match hidden {
             false => self.sit(from),
             true => {
@@ -2338,10 +2349,7 @@ impl App {
 
     fn end_edit(&mut self) {
         self.edit = None;
-        let hidden = matches!(
-            (self.state.shelf_mode, self.shelves[self.shelf_at].0),
-            (ShelfMode::Collections, Rack::Of(_))
-        );
+        let hidden = self.hides(self.shelves[self.shelf_at].0);
         if hidden {
             let to = (0..self.shelves.len()).find_map(|at| self.row_target(at));
             if let Some(to) = to {
@@ -2781,6 +2789,7 @@ impl App {
             QuickRow::ShelfMode => Some(match self.state.shelf_mode {
                 ShelfMode::All => QuickValue::All,
                 ShelfMode::Collections => QuickValue::Collections,
+                ShelfMode::Mixed => QuickValue::Mixed,
             }),
             QuickRow::KidMode => Some(match self.state.kid_mode {
                 KidMode::Off => QuickValue::Off,
@@ -2978,7 +2987,7 @@ impl App {
                 return;
             }
         }
-        if self.shelves[self.shelf_at].0 == Rack::AllGames {
+        if self.shelves[self.shelf_at].0 == Rack::AllGames && self.state.shelf_mode != ShelfMode::Mixed {
             if let Some(to) = (0..self.shelves.len()).find_map(|at| self.row_target(at)) {
                 self.land_on(to);
             }
@@ -3426,7 +3435,7 @@ impl App {
             WallpaperPick::Shelf => self
                 .shelves
                 .iter()
-                .filter(|(rack, _)| *rack != Rack::AllGames || self.kid_one_shelf())
+                .filter(|(rack, _)| *rack != Rack::AllGames || self.kid_one_shelf() || self.state.shelf_mode == ShelfMode::Mixed)
                 .filter_map(|(rack, _)| wallpaper_of_rack(*rack, &files))
                 .collect(),
             WallpaperPick::File(_) => match self.resolved_wallpaper() {
@@ -5781,7 +5790,12 @@ impl App {
         }
         if row == QuickRow::ShelfMode {
             self.set_shelf_mode(match self.state.shelf_mode {
-                ShelfMode::All => ShelfMode::Collections,
+                // Right: All -> Collections -> Mixed -> All. Left goes the other way.
+                ShelfMode::All if right => ShelfMode::Collections,
+                ShelfMode::Collections if right => ShelfMode::Mixed,
+                ShelfMode::Mixed if right => ShelfMode::All,
+                ShelfMode::All => ShelfMode::Mixed,
+                ShelfMode::Mixed => ShelfMode::Collections,
                 ShelfMode::Collections => ShelfMode::All,
             });
             return;
