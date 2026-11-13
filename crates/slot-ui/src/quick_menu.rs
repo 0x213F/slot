@@ -453,15 +453,15 @@ impl QuickRow {
         QuickRow::GbStretch,
     ];
 
-    pub const GAME: [QuickRow; 8] = [
-        QuickRow::FastForward,
-        QuickRow::FastForwardSound,
-        QuickRow::Rewind,
-        QuickRow::Turbo,
-        QuickRow::Rumble,
-        QuickRow::LeftStick,
+    // The SP has no rumble motor, and turbo buttons weren't wanted, so those rows are gone.
+    // Resuming comes first; fast forward goes last.
+    pub const GAME: [QuickRow; 6] = [
         QuickRow::ResumeInsert,
         QuickRow::ResumePowerOn,
+        QuickRow::Rewind,
+        QuickRow::LeftStick,
+        QuickRow::FastForward,
+        QuickRow::FastForwardSound,
     ];
 
     pub const PLAY: [QuickRow; 9] = [
@@ -612,7 +612,7 @@ impl QuickRow {
             QuickRow::GbaShader => Some(QuickRow::ScreenGba),
             QuickRow::GbcShader => Some(QuickRow::ScreenGbc),
             QuickRow::GbShader => Some(QuickRow::ScreenGb),
-            QuickRow::FastForward => Some(QuickRow::Game),
+            QuickRow::ResumeInsert => Some(QuickRow::Game),
             QuickRow::PlayScreen => Some(QuickRow::Settings),
             QuickRow::Shader => Some(QuickRow::PlayScreen),
             QuickRow::GameUp => Some(QuickRow::ControlsInGame),

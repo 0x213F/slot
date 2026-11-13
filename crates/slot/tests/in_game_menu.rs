@@ -70,7 +70,7 @@ fn resume_and_b_each_close_it_back_into_the_game() {
 #[test]
 fn a_tap_of_menu_closes_it_from_any_page() {
     let (_d, mut a) = playing();
-    go_to(&mut a, QuickRow::Rumble);
+    go_to(&mut a, QuickRow::Rewind);
     a.apply(Action::QuickMenu);
     assert_eq!(a.in_game_menu(), None);
     assert!(matches!(a.phase(), Phase::Playing { .. }));
@@ -79,7 +79,7 @@ fn a_tap_of_menu_closes_it_from_any_page() {
 #[test]
 fn b_climbs_the_in_game_pages_and_never_the_shelf_ones() {
     let (_d, mut a) = playing();
-    go_to(&mut a, QuickRow::Rumble);
+    go_to(&mut a, QuickRow::Rewind);
     press(&mut a, Btn::B);
     assert_eq!(a.in_game_menu(), Some(QuickRow::PlayGameplay));
     press(&mut a, Btn::B);

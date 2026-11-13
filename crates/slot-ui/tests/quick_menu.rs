@@ -167,14 +167,12 @@ fn the_rows_run_in_the_order_the_user_chose() {
     assert_eq!(
         QuickRow::GAME.map(QuickRow::label),
         [
-            "Fast Forward",
-            "Fast Forward Sound",
-            "Rewind",
-            "Turbo Buttons",
-            "Rumble",
-            "Left Stick as D-Pad",
             "Resume on Insert",
-            "Resume on Power On"
+            "Resume on Power On",
+            "Rewind",
+            "Left Stick as D-Pad",
+            "Fast Forward",
+            "Fast Forward Sound"
         ]
     );
     let opens: Vec<QuickRow> = QuickRow::ALL.into_iter().filter(|r| r.opens()).collect();
@@ -318,6 +316,7 @@ fn the_values_read_as_the_menu_prints_them() {
             "HTTP",
             "All",
             "Collections",
+            "Mixed",
             "One Shelf",
             "Shelves",
             "Both",
