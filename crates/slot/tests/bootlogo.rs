@@ -205,3 +205,26 @@ fn no_logo_on_the_card_leaves_no_installed_copy() {
     bootlogo::remember(d.path());
     assert!(!d.path().join(bootlogo::INSTALLED_COPY).exists());
 }
+
+#[test]
+fn a_small_config_logo_is_centred_on_its_own_background() {
+    let d = tempfile::tempdir().unwrap();
+    std::fs::write(d.path().join("bootlogo.bmp"), screen(64, 48, 1)).unwrap();
+    let user = encode(&mark());
+    assert_eq!(install(&Logo::Exact(user.clone()), d.path()).unwrap(), Outcome::Installed);
+    let shown = decode(&std::fs::read(d.path().join("bootlogo.bmp")).unwrap()).unwrap();
+    assert_eq!((shown.width, shown.height), (64, 48));
+    assert_eq!(at(&shown, 0, 0), BG, "no box: the whole screen is the logo's background");
+    assert_eq!(at(&shown, 63, 47), BG);
+    assert_eq!(shown.rgb, compose(&mark(), (64, 48)).unwrap().rgb);
+    assert_eq!(pending(&Logo::Exact(user), d.path()), Some(Outcome::Same));
+}
+
+#[test]
+fn a_full_screen_config_logo_is_installed_as_it_is() {
+    let d = tempfile::tempdir().unwrap();
+    std::fs::write(d.path().join("bootlogo.bmp"), screen(64, 48, 1)).unwrap();
+    let user = screen(64, 48, 7);
+    install(&Logo::Exact(user.clone()), d.path()).unwrap();
+    assert_eq!(std::fs::read(d.path().join("bootlogo.bmp")).unwrap(), user);
+}

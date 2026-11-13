@@ -54,6 +54,16 @@ pub enum LedState {
 
 pub trait Platform: Send {
     fn set_backlight(&mut self, step: u8);
+
+    /// The backlight as it is right now, in (fractional) steps, if it can be read.
+    fn backlight_level(&self) -> Option<f32> {
+        None
+    }
+
+    /// Set the backlight between steps, for smooth fades. Defaults to the nearest step.
+    fn set_backlight_level(&mut self, level: f32) {
+        self.set_backlight(level.round().clamp(0.0, 255.0) as u8);
+    }
     fn battery(&self) -> Option<Battery>;
     fn charge(&self) -> Charge;
     fn set_led(&mut self, state: LedState);

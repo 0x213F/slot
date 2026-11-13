@@ -77,6 +77,12 @@ pub fn run() {
         }
     }
     let platform = DevicePlatform::new(root.clone());
+    // Keep the bootloader's logo and brightness until boot_hold fades in (the dimmest step if
+    // the backlight can't be read).
+    {
+        use slot_power::Platform as _;
+        slot::boot_hold::start(platform.backlight_level().unwrap_or(1.0));
+    }
     eprintln!("slot: {}", platform.report());
     platform.trace_boot();
     slot::boot_time::mark("platform");
@@ -109,6 +115,13 @@ pub fn run() {
     let _ = std::thread::Builder::new()
         .name("slot-logsync".into())
         .spawn(sync_log_writes);
+    let to = frontend.app().backlight_step();
+    slot::boot_hold::hold(
+        std::time::Duration::from_secs_f64(slot::boot_time::ms() / 1e3),
+        to,
+        |level| frontend.app_mut().fade_backlight(level),
+    );
+    slot::boot_time::mark("logo held");
     let mut drawn = false;
     let mut ds = match surface.panel_count() > 1 {
         true => DsPass::new().map_err(|e| eprintln!("slot: ds pass: {e}")).ok(),

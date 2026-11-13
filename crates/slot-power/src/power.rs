@@ -27,6 +27,18 @@ impl Power {
         }
     }
 
+    /// The backlight right now in steps, as the bootloader or a previous run left it.
+    pub fn backlight_level(&self) -> Option<f32> {
+        self.platform.backlight_level()
+    }
+
+    /// A point on a fade between steps; `set_backlight` with the last step ends it.
+    pub fn set_backlight_level(&mut self, level: f32) {
+        if !self.closed {
+            self.platform.set_backlight_level(level);
+        }
+    }
+
     pub fn battery(&self) -> Option<Battery> {
         self.platform.battery()
     }

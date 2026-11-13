@@ -138,7 +138,17 @@ struct Plan {
 
 fn built(logo: &Logo, current: Option<&[u8]>, original: Option<&[u8]>) -> Option<Vec<u8>> {
     match logo {
-        Logo::Exact(bytes) => Some(bytes.clone()),
+        // A full-screen picture goes on as it is. A smaller one is a wordmark: centred on its
+        // own background colour, so it doesn't sit in a box on the bootloader's black.
+        Logo::Exact(bytes) => {
+            let panel = original.or(current).and_then(size);
+            match (decode(bytes), panel) {
+                (Some(mark), Some(panel)) if size(bytes) != Some(panel) => {
+                    compose(&mark, panel).map(|b| encode(&b)).or_else(|| Some(bytes.clone()))
+                }
+                _ => Some(bytes.clone()),
+            }
+        }
         Logo::Wordmark(bytes) => {
             let mark = decode(bytes)?;
             let panel = original.or(current).and_then(size)?;

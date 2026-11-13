@@ -492,14 +492,58 @@ fn headphones_in(gpio: &str) -> bool {
 }
 
 fn backlight_value(step: u8, max: u32) -> u32 {
-    let step = u32::from(step).min(TOP_STEP);
-    if step == 0 {
+    backlight_value_at(f32::from(step), max)
+}
+
+/// `backlight_value` between steps, for fades. Whole steps give exactly the same values.
+fn backlight_value_at(level: f32, max: u32) -> u32 {
+    let level = f64::from(level).min(f64::from(TOP_STEP));
+    if level < 1.0 {
         return 0;
     }
-    let t = f64::from(step - 1) / f64::from(TOP_STEP - 1);
+    let t = (level - 1.0) / f64::from(TOP_STEP - 1);
     let floor = (f64::from(max) * BACKLIGHT_FLOOR).round().max(1.0);
     let span = f64::from(max) - floor;
     (floor + span * t.powf(BACKLIGHT_CURVE)).round() as u32
+}
+
+impl DevicePlatform {
+    fn write_backlight(&self, value: impl Fn(u32) -> u32) {
+        let Some(backlight) = &self.backlight else {
+            return;
+        };
+        let write = |file: PathBuf, body: String| {
+            if let Err(e) = fs::write(&file, body) {
+                eprintln!("slot: {}: {e}", file.display());
+            }
+        };
+        match backlight {
+            Backlight::Class(dirs) => {
+                for (dir, max) in dirs {
+                    write(dir.join("brightness"), value(*max).to_string());
+                }
+            }
+            Backlight::Dispdbg(dir) => {
+                write(dir.join("name"), "lcd0".to_string());
+                write(dir.join("command"), "setbl".to_string());
+                write(dir.join("param"), value(self.max_brightness).to_string());
+                write(dir.join("start"), "1".to_string());
+            }
+        }
+    }
+}
+
+/// The fractional step whose backlight value is closest to `now`: `backlight_value_at` backwards.
+fn level_of(now: u32, max: u32) -> Option<f32> {
+    if max == 0 {
+        return None;
+    }
+    if now == 0 {
+        return Some(0.0);
+    }
+    (0..=(TOP_STEP - 1) * 20)
+        .map(|i| 1.0 + i as f32 / 20.0)
+        .min_by_key(|&level| backlight_value_at(level, max).abs_diff(now))
 }
 
 impl Platform for DevicePlatform {
@@ -538,31 +582,19 @@ impl Platform for DevicePlatform {
     }
 
     fn set_backlight(&mut self, step: u8) {
-        let Some(backlight) = &self.backlight else {
-            return;
+        self.write_backlight(|max| backlight_value(step, max));
+    }
+
+    fn set_backlight_level(&mut self, level: f32) {
+        self.write_backlight(|max| backlight_value_at(level, max));
+    }
+
+    fn backlight_level(&self) -> Option<f32> {
+        let (dir, max) = match self.backlight.as_ref()? {
+            Backlight::Class(dirs) => dirs.first()?,
+            Backlight::Dispdbg(_) => return None,
         };
-        let write = |file: PathBuf, body: String| {
-            if let Err(e) = fs::write(&file, body) {
-                eprintln!("slot: {}: {e}", file.display());
-            }
-        };
-        match backlight {
-            Backlight::Class(dirs) => {
-                for (dir, max) in dirs {
-                    write(
-                        dir.join("brightness"),
-                        backlight_value(step, *max).to_string(),
-                    );
-                }
-            }
-            Backlight::Dispdbg(dir) => {
-                let value = backlight_value(step, self.max_brightness);
-                write(dir.join("name"), "lcd0".to_string());
-                write(dir.join("command"), "setbl".to_string());
-                write(dir.join("param"), value.to_string());
-                write(dir.join("start"), "1".to_string());
-            }
-        }
+        level_of(read_number(&dir.join("brightness"))?, *max)
     }
 
     fn battery(&self) -> Option<Battery> {

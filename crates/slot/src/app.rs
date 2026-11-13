@@ -4627,12 +4627,31 @@ impl App {
         self.hud.set_link(badge);
     }
 
+    /// The backlight step for the player's brightness setting.
+    pub fn backlight_step(&self) -> u8 {
+        self.state.brightness + 1
+    }
+
+    /// Part of the boot fade: a level between steps, or `None` for the player's brightness.
+    pub fn fade_backlight(&mut self, level: Option<f32>) {
+        let step = self.backlight_step();
+        if let Some(power) = &mut self.power {
+            match level {
+                Some(level) => power.set_backlight_level(level),
+                None => power.set_backlight(step),
+            }
+        }
+    }
+
     pub fn take_sfx(&mut self) -> Option<Sfx> {
         self.sfx.take()
     }
 
     pub fn set_power(&mut self, mut power: Power) {
-        power.set_backlight(self.state.brightness + 1);
+        match crate::boot_hold::held() {
+            Some(level) => power.set_backlight_level(level), // boot_hold fades it in
+            None => power.set_backlight(self.state.brightness + 1),
+        }
         self.headphones = power.headphones();
         self.hud.set_headphones(self.headphones);
         let secs = power.now();
