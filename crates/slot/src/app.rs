@@ -649,6 +649,7 @@ pub struct App {
     platform: Platform,
     named_core: bool,
     video_mode: VideoMode,
+    crop: Option<[f32; 4]>,
     link: Option<LinkSession>,
     sfx: Option<Sfx>,
     polaroids: Option<Polaroids>,
@@ -1146,6 +1147,7 @@ impl App {
             platform: Platform::default(),
             named_core: false,
             video_mode: VideoMode::default(),
+            crop: None,
             link: None,
             sfx: None,
             polaroids: None,
@@ -3965,11 +3967,19 @@ impl App {
         self.video_mode = mode;
     }
 
+    /// A per-game crop from Config/crop.txt (video_mode::crop_for), fitted to the screen.
+    pub fn set_crop(&mut self, crop: Option<[f32; 4]>) {
+        self.crop = crop;
+    }
+
     pub fn source_rect(&self) -> [f32; 4] {
         self.picture().1
     }
 
     fn picture(&self) -> (Sizing, [f32; 4]) {
+        if let Some(crop) = self.crop {
+            return (Sizing::Fit, crop);
+        }
         let platform = self.playing_platform();
         video_mode::picture_for(
             platform,

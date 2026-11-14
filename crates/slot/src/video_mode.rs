@@ -4,6 +4,19 @@ use slot_gfx::{Sizing, SRC_H, SRC_W, WHOLE_TEXTURE};
 use slot_store::{ini, Platform, Scale, Stretch};
 
 pub const VIDEO_MODE_FILE: &str = "Config/video_mode.txt";
+/// Josh's build: per-game picture crop, `Stem = x y w h` in the game's own pixels, for games
+/// that draw a smaller picture inside the frame (PICO-8 ports: 128x128 inside the GBA's 240x160).
+/// The crop is fitted to the screen as large as it goes.
+pub const CROP_FILE: &str = "Config/crop.txt";
+
+pub fn crop_for(root: &Path, stem: &str) -> Option<[f32; 4]> {
+    let text = ini::value(root, CROP_FILE, stem)?;
+    let n: Vec<f32> = text.split_whitespace().filter_map(|v| v.parse().ok()).collect();
+    let [x, y, w, h] = n[..] else { return None };
+    let (sw, sh) = (SRC_W as f32, SRC_H as f32);
+    (w > 0.0 && h > 0.0 && x >= 0.0 && y >= 0.0 && x + w <= sw && y + h <= sh)
+        .then_some([x / sw, y / sh, w / sw, h / sh])
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum VideoMode {
