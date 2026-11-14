@@ -5559,6 +5559,8 @@ impl App {
                 self.romm_jobs.ask(RommJob::Disconnect(self.romm.clone()));
             }
             QuickRow::RommStatus | QuickRow::RommPairedServer => {}
+            // Josh's build: Tools opens Gamebit straight away instead of its submenu.
+            QuickRow::Network if self.server_allowed() => self.open_server(),
             QuickRow::Screen
             | QuickRow::ScreenGeneral
             | QuickRow::Game

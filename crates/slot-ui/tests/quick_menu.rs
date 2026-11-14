@@ -168,11 +168,7 @@ fn the_rows_run_in_the_order_the_user_chose() {
         QuickRow::GAME.map(QuickRow::label),
         [
             "Resume on Insert",
-            "Resume on Power On",
-            "Rewind",
-            "Left Stick as D-Pad",
-            "Fast Forward",
-            "Fast Forward Sound"
+            "Resume on Power On"
         ]
     );
     let opens: Vec<QuickRow> = QuickRow::ALL.into_iter().filter(|r| r.opens()).collect();

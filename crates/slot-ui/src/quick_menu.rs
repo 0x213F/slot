@@ -309,12 +309,12 @@ impl QuickRow {
         QuickRow::KidShelf,
     ];
 
-    pub const SYSTEM: [QuickRow; 6] = [
+    // Josh's build: no Check for Updates row.
+    pub const SYSTEM: [QuickRow; 5] = [
         QuickRow::Wifi,
         QuickRow::DateTime,
         QuickRow::LidOff,
         QuickRow::BatteryDisplay,
-        QuickRow::CheckUpdates,
         QuickRow::About,
     ];
 
@@ -409,8 +409,8 @@ impl QuickRow {
         QuickRow::ScSunlightUp,
     ];
 
-    pub const SCREEN: [QuickRow; 4] = [
-        QuickRow::ScreenGeneral,
+    // Josh's build: just the three systems (no General page).
+    pub const SCREEN: [QuickRow; 3] = [
         QuickRow::ScreenGba,
         QuickRow::ScreenGbc,
         QuickRow::ScreenGb,
@@ -612,7 +612,7 @@ impl QuickRow {
             QuickRow::PlayScreen => Some(QuickRow::Settings),
             QuickRow::Shader => Some(QuickRow::PlayScreen),
             QuickRow::GameUp => Some(QuickRow::ControlsInGame),
-            QuickRow::ScSave => Some(QuickRow::Shortcuts),
+            QuickRow::ScSave => Some(QuickRow::Controls),
             QuickRow::Theme => Some(QuickRow::General),
             QuickRow::Wifi => Some(QuickRow::System),
             QuickRow::Server => Some(QuickRow::Network),
@@ -660,7 +660,8 @@ impl QuickRow {
             QuickRow::Network => Some(QuickRow::NETWORK[0]),
             QuickRow::Romm => Some(QuickRow::ROMM[0]),
             QuickRow::Wifi => Some(QuickRow::WIFI[0]),
-            QuickRow::Controls => Some(QuickRow::CONTROL_PAGES[0]),
+            // Josh's build: Controls goes straight to the shortcuts.
+            QuickRow::Controls => Some(QuickRow::SHORTCUTS[0]),
             QuickRow::ControlsShelf => Some(QuickRow::SHELF_KEYS[0]),
             QuickRow::ControlsCollections => Some(QuickRow::COLLECTION_KEYS[0]),
             QuickRow::ControlsInGame => Some(QuickRow::CONTROLS[0]),
