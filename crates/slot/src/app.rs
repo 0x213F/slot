@@ -100,6 +100,8 @@ const CHARGE_POLL_MS: Millis = 1_000;
 const HEADPHONES_POLL_MS: Millis = 500;
 
 const BATTERY_LOW: u8 = 20;
+/// Josh's build: the order of the All Games (Mixed) shelf, one game name (file stem) per line.
+const GAME_ORDER_FILE: &str = "Config/order.txt";
 
 pub const UNDO_GRACE_MS: Millis = 30_000;
 
@@ -3026,9 +3028,18 @@ impl App {
             return;
         };
         let mut carts: Vec<Cart> = self.carts().cloned().collect();
+        // Josh's build: Config/order.txt (one game name per line) puts those games first, in that
+        // order; everything else follows A-Z.
+        let order: Vec<String> = self
+            .root
+            .as_ref()
+            .and_then(|r| std::fs::read_to_string(r.join(GAME_ORDER_FILE)).ok())
+            .map(|t| t.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).map(str::to_lowercase).collect())
+            .unwrap_or_default();
+        let rank = |stem: &str| order.iter().position(|o| *o == stem.to_lowercase()).unwrap_or(usize::MAX);
         carts.sort_by(|a, b| {
-            (slot_store::sort_key(&a.stem), a.platform as u8)
-                .cmp(&(slot_store::sort_key(&b.stem), b.platform as u8))
+            (rank(&a.stem), slot_store::sort_key(&a.stem), a.platform as u8)
+                .cmp(&(rank(&b.stem), slot_store::sort_key(&b.stem), b.platform as u8))
         });
         self.restock(at, carts);
     }
