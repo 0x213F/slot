@@ -1555,7 +1555,7 @@ impl UiFaces {
                 .map(|c| {
                     menu_face(match c {
                         PowerChoice::Restart => "Restarting",
-                        PowerChoice::PowerOff => "Powering Down",
+                        PowerChoice::PowerOff => ":)", // Josh's build
                         PowerChoice::Repair => "Repairing SD Card",
                     })
                 })
