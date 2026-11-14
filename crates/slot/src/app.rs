@@ -4032,6 +4032,11 @@ impl App {
         }
         let picture = match source == WHOLE_TEXTURE {
             true => (slot_gfx::SRC_W, slot_gfx::SRC_H),
+            // A per-game crop keeps its own shape (a square stays square).
+            false if self.crop == Some(source) => (
+                (source[2] * slot_gfx::SRC_W as f32).round() as u32,
+                (source[3] * slot_gfx::SRC_H as f32).round() as u32,
+            ),
             false => platform.picture(),
         };
         slot_gfx::game_layout(self.panel, picture, sizing)
