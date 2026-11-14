@@ -725,7 +725,22 @@ pub fn read_slot_state(root: &Path) -> SlotState {
     s.recents = read_list(root, RECENTS_FILE);
     s.recents.truncate(RECENTS_MAX);
     s.favorites = read_list(root, FAVORITES_FILE);
+    baked(&mut s);
     s
+}
+
+/// Josh's build: the Shelf settings page is gone and these are fixed, whatever the card says.
+pub fn baked(s: &mut SlotState) {
+    s.appearance = Appearance::Dark;
+    s.wallpaper = WallpaperPick::None;
+    s.shelf_mode = ShelfMode::Mixed;
+    s.show_recents = false;
+    s.show_titles = false;
+    s.kid_mode = KidMode::Off;
+    // The Gameplay page only shows the two resume rows; these are fixed.
+    s.rewind = true;
+    s.ff_speed = 8; // 2x (quarters)
+    s.ff_sound = true;
 }
 
 fn read_list(root: &Path, name: &str) -> Vec<Recent> {

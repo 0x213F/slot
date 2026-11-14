@@ -5281,7 +5281,9 @@ impl App {
                 }
                 Action::Eject => self.eject(),
                 Action::GameMenu => self.game_menu_shortcut(),
-                Action::QuickMenu => self.tap_in_game_menu(Some(QuickRow::PLAY[0])),
+                // Josh's build: MENU in a game saves its state and leaves straight away; with
+                // Resume on Insert the next insert picks up right there.
+                Action::QuickMenu => self.eject(),
                 Action::Polaroids => self.double_tap_states(),
                 Action::SaveState => self.save_state(),
                 Action::Screenshot if self.screen >= 1.0 && self.game_visible() => {

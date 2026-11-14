@@ -289,8 +289,8 @@ impl QuickRow {
         QuickRow::System,
     ];
 
-    pub const MAIN: [QuickRow; 6] = [
-        QuickRow::General,
+    // Josh's build: no Shelf (General) page; its settings are baked in (slot_state::baked).
+    pub const MAIN: [QuickRow; 5] = [
         QuickRow::Game,
         QuickRow::Controls,
         QuickRow::Screen,
@@ -453,15 +453,11 @@ impl QuickRow {
         QuickRow::GbStretch,
     ];
 
-    // The SP has no rumble motor, and turbo buttons weren't wanted, so those rows are gone.
-    // Resuming comes first; fast forward goes last.
-    pub const GAME: [QuickRow; 6] = [
+    // Josh's build: only the two resume rows. Rewind (on), fast forward (2x) and its sound (on)
+    // are baked in (slot_state::baked); no rumble motor, no turbo, no stick on the SP.
+    pub const GAME: [QuickRow; 2] = [
         QuickRow::ResumeInsert,
         QuickRow::ResumePowerOn,
-        QuickRow::Rewind,
-        QuickRow::LeftStick,
-        QuickRow::FastForward,
-        QuickRow::FastForwardSound,
     ];
 
     pub const PLAY: [QuickRow; 9] = [

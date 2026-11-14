@@ -82,7 +82,7 @@ fn the_fast_forward_row_offers_off_a_slow_speed_and_the_four_ceilings() {
 fn the_rows_run_in_the_order_the_user_chose() {
     assert_eq!(
         QuickRow::MAIN.map(QuickRow::label),
-        ["Shelf", "Gameplay", "Controls", "Screen", "Tools", "System"]
+        ["Gameplay", "Controls", "Screen", "Tools", "System"]
     );
     assert_eq!(
         QuickRow::GENERAL.map(QuickRow::label),
