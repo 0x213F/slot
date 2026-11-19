@@ -6,10 +6,11 @@ import Wordmark from '@/components/ui/Wordmark.vue'
 import { LogOut } from 'lucide-vue-next'
 
 const NAV: { tab: string; label: string; to: RouteLocationRaw }[] = [
-  { tab: 'games', label: 'dashboard.tabPlatforms', to: { name: 'dashboard', params: { tab: 'games' } } },
-  { tab: 'customization', label: 'dashboard.tabCustomization', to: { name: 'dashboard', params: { tab: 'customization' } } },
-  { tab: 'tools', label: 'dashboard.tabTools', to: { name: 'dashboard', params: { tab: 'tools' } } },
+  // Josh's build: Agents first (and the landing page), no Tools tab.
   { tab: 'agents', label: 'agents.navLabel', to: { name: 'tools-agents' } },
+  { tab: 'customization', label: 'dashboard.tabCustomization', to: { name: 'dashboard', params: { tab: 'customization' } } },
+  { tab: 'games', label: 'dashboard.tabPlatforms', to: { name: 'dashboard', params: { tab: 'games' } } },
+  { tab: 'files', label: 'tools.fileManager', to: { name: 'tools-files' } },
 ]
 
 const route = useRoute()
@@ -19,7 +20,7 @@ const current = computed(() => {
   if (route.name === 'dashboard') return (route.params.tab as string) || 'games'
   if (route.name === 'tools-agents') return 'agents'
   if (route.name === 'boot-logo' || route.params.resource === 'wallpapers') return 'customization'
-  if (route.name === 'tools-files' || route.params.resource === 'fs') return 'tools'
+  if (route.name === 'tools-files' || route.params.resource === 'fs') return 'files'
   return 'games'
 })
 
@@ -29,7 +30,7 @@ function disconnect() {
 }
 
 function goHome() {
-  router.push({ name: 'dashboard' })
+  router.push({ name: 'tools-agents' })
 }
 </script>
 

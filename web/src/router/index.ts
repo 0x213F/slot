@@ -13,6 +13,7 @@ const router = createRouter({
   },
   routes: [
     { path: '/', name: 'login', component: LoginView },
+    { path: '/dashboard/tools', redirect: { name: 'tools-files' } },
     { path: '/dashboard/:tab?', name: 'dashboard', component: DashboardView, props: true },
     { path: '/tools/files', name: 'tools-files', component: FileManagerView },
     { path: '/tools/agents', name: 'tools-agents', component: () => import('@/views/AgentsView.vue') },
@@ -52,7 +53,7 @@ const router = createRouter({
     { path: '/browse/:resource/:tag', name: 'browse', component: BrowseView, props: true },
     { path: '/browse/:resource', name: 'browse-flat', component: BrowseView, props: true },
     { path: '/view', name: 'file-view', component: () => import('@/views/FileViewer.vue'), props: route => ({ ...route.query }) },
-    { path: '/:pathMatch(.*)*', name: 'not-found', redirect: { name: 'dashboard' } },
+    { path: '/:pathMatch(.*)*', name: 'not-found', redirect: { name: 'tools-agents' } },
   ],
 })
 

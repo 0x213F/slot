@@ -1,16 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { API_GROUPS, ERRORS_NOTE, agentPrompt } from '@/lib/agentApi'
 import { toast } from '@/lib/toast'
 import Breadcrumbs, { type Crumb } from '@/components/layout/Breadcrumbs.vue'
 import Button from '@/components/ui/Button.vue'
 import Card from '@/components/ui/Card.vue'
-import { ArrowLeft, Copy } from 'lucide-vue-next'
+import { Copy } from 'lucide-vue-next'
 
 const { t } = useI18n()
-const router = useRouter()
 
 const crumbs = computed<Crumb[]>(() => [{ label: t('agents.title') }])
 const base = window.location.origin
@@ -58,10 +56,6 @@ async function copy() {
   requestAnimationFrame(() => box.value?.select())
 }
 
-function goBack() {
-  router.push({ name: 'dashboard', params: { tab: 'tools' } })
-}
-
 const methodClass: Record<string, string> = {
   GET: 'text-muted-foreground',
   POST: 'text-warn',
@@ -74,9 +68,6 @@ const methodClass: Record<string, string> = {
 <template>
   <div class="mx-auto max-w-[1600px] p-6 space-y-6">
     <div class="flex items-center gap-3">
-      <Button variant="ghost" size="icon" @click="goBack">
-        <ArrowLeft class="h-5 w-5" />
-      </Button>
       <div class="flex-1 min-w-0">
         <Breadcrumbs :items="crumbs" />
       </div>

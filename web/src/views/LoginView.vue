@@ -15,7 +15,7 @@ const redirectTarget = (() => {
 })()
 
 function proceed() {
-  router.push(redirectTarget ?? { name: 'dashboard' })
+  router.push(redirectTarget ?? { name: 'tools-agents' })
 }
 
 const digits = ref<string[]>(Array(PIN_LENGTH).fill(''))

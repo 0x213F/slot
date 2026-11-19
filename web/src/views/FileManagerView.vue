@@ -3,8 +3,6 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { listVolumes, type Volume } from '@/api/client'
 import { formatSize } from '@/lib/format'
-import Button from '@/components/ui/Button.vue'
-import { ArrowLeft } from 'lucide-vue-next'
 
 const router = useRouter()
 const volumes = ref<Volume[]>([])
@@ -34,9 +32,6 @@ function usedPct(v: Volume): number {
 <template>
   <div class="mx-auto max-w-[1600px] p-6 space-y-6">
     <div class="flex items-center gap-3">
-      <Button variant="ghost" size="icon" @click="router.push({ name: 'dashboard', params: { tab: 'tools' } })">
-        <ArrowLeft class="h-5 w-5" />
-      </Button>
       <h1 class="text-2xl font-bold tracking-tight">{{ $t('tools.fileManager') }}</h1>
     </div>
 

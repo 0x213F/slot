@@ -3,19 +3,17 @@ import { computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { HOME_TAGS, platformIcon, platformName } from '@/api/platforms'
 import { Wallpaper, Power } from 'lucide-vue-next'
-import ToolsTab from '@/components/tools/ToolsTab.vue'
 
-type Tab = 'content' | 'customization' | 'tools'
+type Tab = 'content' | 'customization'
 
 const props = defineProps<{ tab?: string }>()
 const router = useRouter()
 const activeTab = computed<Tab>(() => {
   if (props.tab === 'customization') return 'customization'
-  if (props.tab === 'tools') return 'tools'
   return 'content'
 })
 
-const VALID_TABS = ['games', 'customization', 'tools']
+const VALID_TABS = ['games', 'customization']
 watch(() => props.tab, t => {
   if (t && !VALID_TABS.includes(t)) router.replace('/dashboard/games')
 }, { immediate: true })
@@ -46,10 +44,6 @@ const cardClass = 'text-left cursor-pointer rounded-xl border border-border bg-c
           <span class="slot-label text-sm text-center">{{ platformName(tag) }}</span>
         </button>
       </div>
-    </template>
-
-    <template v-if="activeTab === 'tools'">
-      <ToolsTab class="flex-1" />
     </template>
 
     <template v-if="activeTab === 'customization'">
