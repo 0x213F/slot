@@ -206,6 +206,14 @@ pub const LAST_RISE_MS: Millis = 320;
 pub const GATHER_MS: Millis = 380;
 pub const SPOT_MS: Millis = 260;
 pub const CAMERA_MS: Millis = 380;
+/// Josh's build: holding SELECT on the shelf does nothing (no multi-select for collections).
+/// Off by default; tests that cover multi-select switch it back on.
+pub static SELECT_HOLD_MULTISELECT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn select_hold_multiselect() -> bool {
+    SELECT_HOLD_MULTISELECT.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 pub const JIGGLE_DELAY_MS: Millis = 150;
 pub const JIGGLE_RAMP_MS: Millis = 120;
 pub const HOLD_JIGGLE_DEG: f32 = 2.2;

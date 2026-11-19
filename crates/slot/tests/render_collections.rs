@@ -119,6 +119,7 @@ impl Rig {
     }
 
     fn hold_select(&mut self) {
+        slot::editing::SELECT_HOLD_MULTISELECT.store(true, std::sync::atomic::Ordering::Relaxed);
         self.hold(Btn::Select, SELECT_HOLD_MS);
     }
 

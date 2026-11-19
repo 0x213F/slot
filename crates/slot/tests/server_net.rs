@@ -153,7 +153,7 @@ fn from(ip: Ipv4Addr) -> SocketAddr {
 #[test]
 fn slot_numbers_its_name_like_avahi_and_never_takes_the_device_name() {
     let all: Vec<String> = names().collect();
-    assert_eq!(all[..3], ["slot", "slot-2", "slot-3"]);
+    assert_eq!(all[..3], ["sp", "sp-2", "sp-3"]);
     assert_eq!(all.len(), 9);
 }
 

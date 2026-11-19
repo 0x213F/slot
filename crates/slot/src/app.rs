@@ -4366,6 +4366,7 @@ impl App {
         self.card_writes.wrote(what, &written);
     }
 
+    #[allow(dead_code)] // Josh's build: Reset All is gone
     fn page_is_default(&self, row: QuickRow) -> bool {
         if row.game_button().is_some() {
             self.controls == Controls::default()
@@ -5224,6 +5225,9 @@ impl App {
         }
         match self.phase {
             Phase::Shelf => match action {
+                // Josh: holding SELECT on the shelf no longer opens multi-select for collections
+                // (Hold Y still adds a game to a collection). See editing::SELECT_HOLD_MULTISELECT.
+                Action::SelectHold if self.edit.is_none() && !crate::editing::select_hold_multiselect() => {}
                 Action::SelectHold if self.core_picker.is_none() && self.studio.is_none() => {
                     if self.edit.is_none() {
                         let mut edit = crate::editing::Edit::selecting();
@@ -5364,10 +5368,8 @@ impl App {
             match action {
                 Action::GbaDown(Btn::A) => return self.start_capture(row),
                 Action::GbaDown(Btn::X) => return self.set_binding(row, None),
-                Action::GbaDown(Btn::Y) if !self.page_is_default(row) => {
-                    self.reset_prompt = Some(row);
-                    return;
-                }
+                // Josh's build: no Y "Reset All" on the controls pages.
+                Action::GbaDown(Btn::Y) => return,
                 Action::GbaDown(Btn::Left | Btn::Right) => return,
                 _ => {}
             }
@@ -5460,10 +5462,8 @@ impl App {
             match action {
                 Action::GbaDown(Btn::A) => return self.start_capture(row),
                 Action::GbaDown(Btn::X) => return self.set_binding(row, None),
-                Action::GbaDown(Btn::Y) if !self.page_is_default(row) => {
-                    self.reset_prompt = Some(row);
-                    return;
-                }
+                // Josh's build: no Y "Reset All" on the controls pages.
+                Action::GbaDown(Btn::Y) => return,
                 Action::GbaDown(Btn::Left | Btn::Right) => return,
                 _ => {}
             }
@@ -7887,15 +7887,12 @@ impl App {
         let Some(faces) = &self.quick_menu_faces else {
             return;
         };
-        let [back, change, open, resume, _, set, clear, reset] = match self.light() {
+        let [back, change, open, resume, _, set, clear, _reset] = match self.light() {
             true => faces.legend_light,
             false => faces.legend,
         };
         if row.binds() {
-            let legends = match self.page_is_default(row) {
-                true => vec![back, clear, set],
-                false => vec![back, reset, clear, set],
-            };
+            let legends = vec![back, clear, set];
             self.draw_spread_legends(&legends, y, 1.0, out);
             return;
         }

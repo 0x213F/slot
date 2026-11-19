@@ -290,10 +290,10 @@ impl QuickRow {
     ];
 
     // Josh's build: no Shelf (General) page; its settings are baked in (slot_state::baked).
-    pub const MAIN: [QuickRow; 5] = [
+    // Josh's build: no Screen row on the main menu.
+    pub const MAIN: [QuickRow; 4] = [
         QuickRow::Game,
         QuickRow::Controls,
-        QuickRow::Screen,
         QuickRow::Network,
         QuickRow::System,
     ];
@@ -387,26 +387,17 @@ impl QuickRow {
         QuickRow::GameTurboB,
     ];
 
-    pub const SHORTCUTS: [QuickRow; 19] = [
-        QuickRow::ScSave,
-        QuickRow::ScLoad,
-        QuickRow::ScReset,
+    // Josh's build: only these shortcut rows are shown. Hidden (bindings untouched): Save State,
+    // Load State, Reset Game, FF Toggle, Guide, Color Correction, Palette Back/Next,
+    // Shader Back/Next, Sunlight Down/Up.
+    pub const SHORTCUTS: [QuickRow; 7] = [
         QuickRow::ScRewind,
         QuickRow::ScFastForward,
-        QuickRow::ScFastForwardToggle,
         QuickRow::ScScreenshot,
-        QuickRow::ScGuide,
         QuickRow::ScBrightDown,
         QuickRow::ScBrightUp,
         QuickRow::ScBlueDown,
         QuickRow::ScBlueUp,
-        QuickRow::ScColour,
-        QuickRow::ScPaletteBack,
-        QuickRow::ScPaletteNext,
-        QuickRow::ScShaderBack,
-        QuickRow::ScShaderNext,
-        QuickRow::ScSunlightDown,
-        QuickRow::ScSunlightUp,
     ];
 
     // Josh's build: just the three systems (no General page).
@@ -738,7 +729,7 @@ impl QuickRow {
             QuickRow::FetchArt => "Fetch Missing Art",
             #[cfg(feature = "nds")]
             QuickRow::FetchBoxArt => "Fetch Box Art",
-            QuickRow::Network => "Tools",
+            QuickRow::Network => "MCP",
             QuickRow::Wifi | QuickRow::WifiPower => "Wi-Fi",
             QuickRow::Networks => "Network",
             QuickRow::CheckUpdates => "Check for Updates",

@@ -70,6 +70,7 @@ fn go_to(a: &mut App, shelf: &str) {
 }
 
 fn select_hold(a: &mut App) {
+    slot::editing::SELECT_HOLD_MULTISELECT.store(true, std::sync::atomic::Ordering::Relaxed);
     common::hold(a, Btn::Select, SELECT_HOLD_MS);
     if let Some(Edit::Selecting { checked, .. }) = a.edit() {
         if !checked.is_empty() {
@@ -163,6 +164,7 @@ fn holding_select_starts_with_the_cart_in_front_checked() {
     let mut a = boot_with(d.path(), one_favorite());
     on_cart(&mut a, "Game Boy Advance", "Fusion");
     assert!(a.edit().is_none());
+    slot::editing::SELECT_HOLD_MULTISELECT.store(true, std::sync::atomic::Ordering::Relaxed);
     common::hold(&mut a, Btn::Select, SELECT_HOLD_MS);
     assert_eq!(checked(&a), [game(Platform::Gba, "Fusion")]);
     assert!(a.studio().is_none());
