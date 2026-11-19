@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import { clearCredentials } from '@/api/client'
 import Wordmark from '@/components/ui/Wordmark.vue'
 import { LogOut } from 'lucide-vue-next'
 
-const NAV = [
-  { tab: 'games', label: 'dashboard.tabPlatforms' },
-  { tab: 'customization', label: 'dashboard.tabCustomization' },
-  { tab: 'tools', label: 'dashboard.tabTools' },
+const NAV: { tab: string; label: string; to: RouteLocationRaw }[] = [
+  { tab: 'games', label: 'dashboard.tabPlatforms', to: { name: 'dashboard', params: { tab: 'games' } } },
+  { tab: 'customization', label: 'dashboard.tabCustomization', to: { name: 'dashboard', params: { tab: 'customization' } } },
+  { tab: 'tools', label: 'dashboard.tabTools', to: { name: 'dashboard', params: { tab: 'tools' } } },
+  { tab: 'agents', label: 'agents.navLabel', to: { name: 'tools-agents' } },
 ]
 
 const route = useRoute()
@@ -16,6 +17,7 @@ const router = useRouter()
 
 const current = computed(() => {
   if (route.name === 'dashboard') return (route.params.tab as string) || 'games'
+  if (route.name === 'tools-agents') return 'agents'
   if (route.name === 'boot-logo' || route.params.resource === 'wallpapers') return 'customization'
   if (route.name === 'tools-files' || route.params.resource === 'fs') return 'tools'
   return 'games'
@@ -45,7 +47,7 @@ function goHome() {
         <RouterLink
           v-for="item in NAV"
           :key="item.tab"
-          :to="{ name: 'dashboard', params: { tab: item.tab } }"
+          :to="item.to"
           class="block rounded-lg px-3.5 py-2 text-[16px] font-semibold whitespace-nowrap transition-colors"
           :class="current === item.tab ? 'bg-border text-foreground' : 'text-muted-foreground hover:text-foreground'"
           :aria-current="current === item.tab ? 'page' : undefined"

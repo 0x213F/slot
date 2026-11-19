@@ -8,13 +8,13 @@ You need Wi-Fi set up first. Open the menu on the shelf and go to Network to joi
 
 Once you are connected to a Wi-Fi network:
 
-1. Open the menu on the shelf and pick Tools → Gamebit.
+1. Open the menu on the shelf and pick MCP → Gamebit.
 2. The device prints a receipt with a QR code and a PIN.
-3. Scan the QR code on the receipt, or go to slot.local and enter the PIN.
+3. Scan the QR code on the receipt, or go to sp.local and enter the PIN.
 
 The PIN changes every time you open Gamebit. If you close it and open it again, the page will ask for the new one.
 
-Some routers do not honor / support mDNS. If `slot.local` doesn't load, use the device IP shown instead.
+Some routers do not honor / support mDNS. If `sp.local` doesn't load, use the device IP shown instead.
 
 Press <kbd>B</kbd> on the device to stop Gamebit and go back to the menu.
 
@@ -67,6 +67,16 @@ A new logo shows on the second power-on. See [Boot logo](customizing.md#boot-log
 ## Wallpapers
 
 The Customization tab also has your wallpapers. See [Wallpapers](customizing.md#wallpapers).
+
+## Agents
+
+The Agents page (in the top bar, and under Tools) lets a coding agent such as Claude Code or Codex manage your games, saves, save states, labels and guides for you over Wi-Fi.
+
+1. Open Gamebit on the device and leave it open.
+2. On the Agents page, press Copy prompt and paste it into your agent on a computer on the same network.
+3. Give the agent the PIN when it asks. It sends it as HTTP Basic auth (user `slot`), so plain `curl -u slot:PIN` works.
+
+The page also lists every endpoint the device serves. The prompt tells the agent to back up saves before changing anything and to ask you before it deletes or replaces files. It is a plain HTTP API, not an MCP server.
 
 ## Files
 
