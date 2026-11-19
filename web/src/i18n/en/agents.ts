@@ -2,7 +2,7 @@ export default {
   title: 'Agents',
   navLabel: 'Agents',
   intro:
-    'A coding agent such as Claude Code or Codex can look after your games for you: add ROMs, back up and restore saves, tidy save states, set labels and add guides. It talks to this device the same way this page does, over your Wi-Fi.',
+    'A coding agent such as Claude Code or Codex can look after your games for you: add and remove games, change a cartridge picture, and back up, restore or clear saves and save states. It talks to this device the same way this page does, over your Wi-Fi.',
   howTitle: 'How it works',
   how1: 'Keep Gamebit open on the device (MCP → Gamebit). The agent can only reach it while it is open.',
   how2: 'Copy the prompt below and paste it into your agent on a computer on the same network.',
