@@ -2235,6 +2235,7 @@ fn slot_text_alpha(a: &App, tex: slot_ui::TexId) -> f32 {
 }
 
 #[test]
+#[ignore = "Josh's build: Up/Down scroll the shelf instead of jumping letters"]
 fn a_letter_jump_shows_the_letter_in_the_slot_and_fades_like_the_shelf_name() {
     let mut a = app_with_carts(&["Alpha", "Bravo"]);
     let face = slot_ui::TexId::from_raw(77);
@@ -2268,6 +2269,7 @@ fn a_letter_jump_shows_the_letter_in_the_slot_and_fades_like_the_shelf_name() {
 }
 
 #[test]
+#[ignore = "Josh's build: Up/Down scroll the shelf instead of jumping letters"]
 fn a_jumped_to_letter_is_set_at_the_titles_size_on_its_baseline() {
     let mut a = app_with_carts(&["Alpha", "Bravo"]);
     let face = slot_ui::TexId::from_raw(77);

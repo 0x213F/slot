@@ -108,6 +108,7 @@ fn a_held_up_keeps_turning_the_clock() {
 }
 
 #[test]
+#[ignore = "Josh's build: Up/Down scroll the shelf instead of jumping letters"]
 fn a_held_down_on_the_shelf_keeps_jumping_letters() {
     let (_d, mut a) = on_shelf(&["Alpha", "Bravo", "Charlie", "Delta", "Echo"]);
     let first = a.selected_stem().map(str::to_owned);

@@ -1469,7 +1469,8 @@ impl App {
         match self.phase {
             Phase::SetClock { .. } => true,
             Phase::QuickMenu { .. } => vertical,
-            Phase::Shelf => vertical && self.core_picker.is_none(),
+            // Josh's build: Up/Down scroll the shelf like Left/Right, which hold-scroll on their own.
+            Phase::Shelf => false,
             Phase::Polaroids { .. } if self.guide.is_some() => true,
             Phase::Polaroids { .. } => match self.shot_viewer.as_ref().map(ShotViewer::mode) {
                 Some(ShotMode::Grid) => true,
@@ -1481,6 +1482,7 @@ impl App {
         }
     }
 
+    #[allow(dead_code)] // Josh's build: Up/Down no longer jump letters
     fn jump_letter(&mut self, dir: i32) {
         let before = self.shelf().index;
         match dir > 0 {
@@ -2196,10 +2198,9 @@ impl App {
             Action::NextShelf => self.switch_shelf(1),
             Action::PreviousCollection => self.flip_stack(-1),
             Action::NextCollection => self.flip_stack(1),
-            Action::GbaDown(Btn::Up) => self.jump_letter(-1),
-            Action::GbaDown(Btn::Down) => self.jump_letter(1),
-            Action::ShelfLeft | Action::GbaDown(Btn::Left) => self.shelf_mut().hold_left(now),
-            Action::ShelfRight | Action::GbaDown(Btn::Right) => self.shelf_mut().hold_right(now),
+            // Josh's build: Up/Down move along the shelf like Right/Left (no letter jumps).
+            Action::ShelfLeft | Action::GbaDown(Btn::Left | Btn::Down) => self.shelf_mut().hold_left(now),
+            Action::ShelfRight | Action::GbaDown(Btn::Right | Btn::Up) => self.shelf_mut().hold_right(now),
             _ => {}
         }
     }
@@ -5202,6 +5203,8 @@ impl App {
         match action {
             Action::GbaUp(Btn::Left) => self.shelf_mut().release_left(),
             Action::GbaUp(Btn::Right) => self.shelf_mut().release_right(),
+            Action::GbaUp(Btn::Down) if matches!(self.phase, Phase::Shelf) => self.shelf_mut().release_left(),
+            Action::GbaUp(Btn::Up) if matches!(self.phase, Phase::Shelf) => self.shelf_mut().release_right(),
             _ => {}
         }
         if self.game_menu.is_some() {
@@ -5275,10 +5278,11 @@ impl App {
                 Action::NextCollection => self.flip_stack(1),
                 Action::Favorite => self.toggle_favorite(),
                 Action::ForgetRecent if self.shelf_at == RECENTS_AT => self.forget_recent(),
-                Action::GbaDown(Btn::Up) => self.jump_letter(-1),
-                Action::GbaDown(Btn::Down) => self.jump_letter(1),
-                Action::ShelfLeft | Action::GbaDown(Btn::Left) => self.shelf_mut().hold_left(now),
-                Action::ShelfRight | Action::GbaDown(Btn::Right) => {
+                // Josh's build: Up/Down move along the shelf like Right/Left (no letter jumps).
+                Action::ShelfLeft | Action::GbaDown(Btn::Left | Btn::Down) => {
+                    self.shelf_mut().hold_left(now)
+                }
+                Action::ShelfRight | Action::GbaDown(Btn::Right | Btn::Up) => {
                     self.shelf_mut().hold_right(now)
                 }
                 Action::QuickMenu => self.open_quick_menu(),

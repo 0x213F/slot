@@ -61,7 +61,7 @@ For other chords, the first button goes to the game straight away and the second
 :   Move along the shelf
 
 <kbd>Up</kbd> / <kbd>Down</kbd>
-:   Skip to next letter
+:   Move along the shelf too (Up = right, Down = left)
 
 <kbd>L1</kbd> / <kbd>R1</kbd>
 :   Switch between platforms
