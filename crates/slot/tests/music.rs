@@ -64,7 +64,7 @@ fn draws_the_album_pictures() {
         white.px.chunks(4).any(|p| p[0] < 60),
         "with the title in black"
     );
-    let disc = art::disc(&decode_png(parts::DISC_BASE), &white);
+    let disc = art::disc(&decode_png(parts::DISC_BASE), "Austin Beckwith Live");
     assert_eq!(disc.w, art::DISC_PX);
     let c = (disc.w / 2) as usize;
     let at = |x: usize, y: usize| &disc.px[(y * disc.w as usize + x) * 4..][..4];
@@ -155,4 +155,20 @@ fn loads_png_and_jpeg_covers() {
     let c = slot::music::load_cover(&jpg).unwrap();
     assert_eq!(c.rgb.len(), (c.w * c.h * 3) as usize);
     assert!(slot::music::load_cover(&d.path().join("missing.png")).is_none());
+}
+
+#[test]
+fn disc_closeups() {
+    use slot::music_art::{self as art, decode_png, parts};
+    let base = decode_png(parts::DISC_BASE_SPINDLE);
+    for title in ["Demos", "2026 (Jammed)", "Austin Beckwith Live"] {
+        let d = art::disc(&base, title);
+        assert_eq!(d.w, art::DISC_PX);
+        if let Ok(dir) = std::env::var("MUSIC_PNG_DIR") {
+            let f = fs::File::create(Path::new(&dir).join(format!("disc-{title}.png"))).unwrap();
+            let mut e = png::Encoder::new(f, d.w, d.h);
+            e.set_color(png::ColorType::Rgba);
+            e.write_header().unwrap().write_image_data(&d.px).unwrap();
+        }
+    }
 }

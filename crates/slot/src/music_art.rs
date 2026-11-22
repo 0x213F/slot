@@ -3,6 +3,8 @@
 //! are baked from music/mockups/build_device_parts.py; here they meet each album's cover and
 //! text. The scene itself (positions, the insert animation) is in app/music_ui.rs.
 
+use std::f32::consts::PI;
+
 use crate::music::Cover;
 
 pub const CASE_W: u32 = 226;
@@ -372,8 +374,10 @@ fn sample(img: &Rgba, u: f32, v: f32) -> [f32; 4] {
     out
 }
 
-/// A disc with the cover printed on its label ring, on top of the silver data side.
-pub fn disc(base: &Rgba, cover: &Rgba) -> Rgba {
+/// A printed CD (Josh, 2026-11-21): the label ring is plain white print with the album title
+/// set in black along the top arc, near the outer edge, like the lettering on a pressed disc.
+/// It turns with the disc. The hole, the clear hub and the silver rim stay as they are.
+pub fn disc(base: &Rgba, title: &str) -> Rgba {
     let mut out = base.clone();
     let n = out.w as f32;
     let (c, r) = (n / 2.0, n / 2.0);
@@ -386,23 +390,99 @@ pub fn disc(base: &Rgba, cover: &Rgba) -> Rgba {
             }
             let edge = ((LABEL_OUT - rho) * r + 0.5).clamp(0.0, 1.0)
                 * ((rho - LABEL_IN) * r + 0.5).clamp(0.0, 1.0);
-            let u = 0.5 + dx / (2.0 * LABEL_OUT * r);
-            let v = 0.5 + dy / (2.0 * LABEL_OUT * r);
-            let s = sample(cover, u, v);
-            // a soft sheen from the top left that does not turn with the disc would be wrong on a
-            // spinning texture, so the print stays matte here
-            out.blend(
-                x as i32,
-                y as i32,
-                [s[0] as u8, s[1] as u8, s[2] as u8],
-                (edge * 255.0) as u32,
-            );
+            out.blend(x as i32, y as i32, [248, 247, 244], (edge * 255.0) as u32);
         }
     }
     for (rr, a) in [(LABEL_OUT, 200u32), (LABEL_IN, 220)] {
         ring(&mut out, c, c, rr * r, 1.0, [250, 250, 250], a);
     }
+    arc_text(&mut out, c, r, title);
     out
+}
+
+/// `title` along the top of the label ring, reading left to right, letters standing outward.
+fn arc_text(img: &mut Rgba, c: f32, r: f32, title: &str) {
+    const S: f32 = 3.0;
+    let Some(f) = slot_ui::text::label_font() else {
+        return;
+    };
+    let base_r = r * 0.66;
+    // up to about two thirds of the way round, shrinking the type for long titles
+    let mut px = r * 0.15;
+    while px > r * 0.07 && text_width(title, px) > base_r * PI * 1.3 {
+        px -= 0.5;
+    }
+    let Some(vm) = f.horizontal_line_metrics(px * S) else {
+        return;
+    };
+    let tw = text_width(title, px * S);
+    let (sw, sh) = (
+        tw.ceil() as usize + 2,
+        (vm.ascent - vm.descent).ceil() as usize + 2,
+    );
+    let baseline = vm.ascent.ceil() + 1.0;
+    let mut strip = vec![0u8; sw * sh];
+    let mut pen = 1.0;
+    for ch in title.chars() {
+        let (m, cov) = f.rasterize(ch, px * S);
+        let ox = (pen + m.xmin as f32).round() as i32;
+        let oy = (baseline - (m.height as f32 + m.ymin as f32)).round() as i32;
+        for gy in 0..m.height {
+            for gx in 0..m.width {
+                let (x, y) = (ox + gx as i32, oy + gy as i32);
+                if x >= 0 && y >= 0 && (x as usize) < sw && (y as usize) < sh {
+                    let i = y as usize * sw + x as usize;
+                    strip[i] = strip[i].max(cov[gy * m.width + gx]);
+                }
+            }
+        }
+        pen += m.advance_width;
+    }
+    // the arc is centred on the top of the disc
+    let span = tw / S / base_r;
+    let start = -PI / 2.0 - span / 2.0;
+    let at = |u: f32, v: f32| -> f32 {
+        let (x, y) = (u - 0.5, v - 0.5);
+        if x < 0.0 || y < 0.0 || x >= (sw - 1) as f32 || y >= (sh - 1) as f32 {
+            return 0.0;
+        }
+        let (x0, y0) = (x as usize, y as usize);
+        let (fx, fy) = (x - x0 as f32, y - y0 as f32);
+        let g = |x: usize, y: usize| strip[y * sw + x] as f32;
+        (g(x0, y0) * (1.0 - fx) + g(x0 + 1, y0) * fx) * (1.0 - fy)
+            + (g(x0, y0 + 1) * (1.0 - fx) + g(x0 + 1, y0 + 1) * fx) * fy
+    };
+    let size = img.w;
+    for y in 0..size {
+        for x in 0..size {
+            let (dx, dy) = (x as f32 + 0.5 - c, y as f32 + 0.5 - c);
+            let rho = (dx * dx + dy * dy).sqrt();
+            if rho < r * LABEL_IN || rho > r * LABEL_OUT {
+                continue;
+            }
+            let mut phi = dy.atan2(dx) - start;
+            while phi < -PI {
+                phi += 2.0 * PI;
+            }
+            while phi > PI {
+                phi -= 2.0 * PI;
+            }
+            if phi < 0.0 || phi > span {
+                continue;
+            }
+            let u = phi * base_r * S + 1.0;
+            let v = baseline - (rho - base_r) * S;
+            // a 3x3 average of the 3x strip is the pixel's ink
+            let mut ink = 0.0;
+            for k in [-1.0, 0.0, 1.0] {
+                for l in [-1.0, 0.0, 1.0] {
+                    ink += at(u + k, v + l);
+                }
+            }
+            let a = (ink / 9.0) as u32;
+            img.blend(x as i32, y as i32, [0x16, 0x15, 0x14], a.min(255));
+        }
+    }
 }
 
 fn ring(img: &mut Rgba, cx: f32, cy: f32, r: f32, width: f32, col: [u8; 3], a: u32) {

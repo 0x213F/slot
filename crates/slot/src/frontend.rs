@@ -2585,8 +2585,8 @@ fn sync_music(app: &mut App, compositor: &mut Compositor, state: &mut MusicFace)
             }
             let decoded = cover.as_deref().and_then(crate::music::load_cover);
             let square = art::cover_square(decoded.as_ref(), name, 200);
-            let disc = art::disc(base, &square);
-            let disc_spindle = art::disc(spindle, &square);
+            let disc = art::disc(base, name);
+            let disc_spindle = art::disc(spindle, name);
             let page = art::booklet(&square, name, artist.as_deref(), tracks);
             let tiny = art::tiny(&square);
             let [t0, t1, t2, t3, t4] = &mut state.album_tex[i];
