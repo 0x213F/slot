@@ -40,7 +40,9 @@ fn enc(s: &str) -> String {
     let mut out = String::new();
     for b in s.bytes() {
         match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(b as char),
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(b as char)
+            }
             _ => out.push_str(&format!("%{b:02X}")),
         }
     }
@@ -79,7 +81,11 @@ fn track_json(album: &str, t: &Track) -> Value {
 }
 
 fn album_json(a: &Album) -> Value {
-    let size: u64 = a.tracks.iter().map(|t| fs::metadata(&t.path).map(|m| m.len()).unwrap_or(0)).sum();
+    let size: u64 = a
+        .tracks
+        .iter()
+        .map(|t| fs::metadata(&t.path).map(|m| m.len()).unwrap_or(0))
+        .sum();
     json!({
         "name": a.name,
         "hasCover": a.cover.is_some(),
@@ -94,7 +100,13 @@ pub fn music(root: &Path, mut req: Request) -> Reply {
     let segs: Vec<String> = req.path[2..].to_vec();
     let m = req.method.clone();
     let get = m == "GET" || m == "HEAD";
-    match (m.as_str(), segs.iter().map(String::as_str).collect::<Vec<_>>().as_slice()) {
+    match (
+        m.as_str(),
+        segs.iter()
+            .map(String::as_str)
+            .collect::<Vec<_>>()
+            .as_slice(),
+    ) {
         (_, []) if get => {
             let albums: Vec<Value> = music::scan(root).iter().map(album_json).collect();
             Reply::json(json!({ "folder": DIR, "albums": albums }))
@@ -130,7 +142,11 @@ pub fn music(root: &Path, mut req: Request) -> Reply {
                 .ok()
                 .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
                 .and_then(|v| v.get("tracks").and_then(|t| t.as_array().cloned()))
-                .map(|a| a.iter().filter_map(|s| s.as_str().map(str::to_string)).collect())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|s| s.as_str().map(str::to_string))
+                        .collect()
+                })
                 .unwrap_or_default();
             reorder(root, &album, &files)
         }
@@ -218,7 +234,9 @@ fn apply_order(dir: &Path, order: &[Track]) -> io::Result<()> {
         return Ok(());
     }
     let stamp = std::process::id();
-    let temps: Vec<PathBuf> = (0..order.len()).map(|i| dir.join(format!(".slot-order-{stamp}-{i}"))).collect();
+    let temps: Vec<PathBuf> = (0..order.len())
+        .map(|i| dir.join(format!(".slot-order-{stamp}-{i}")))
+        .collect();
     for (t, tmp) in order.iter().zip(&temps) {
         fs::rename(&t.path, tmp)?;
     }
@@ -263,7 +281,10 @@ fn retitle(root: &Path, album: &str, file: &str, title: &str) -> Reply {
         Ok(x) => x,
         Err(r) => return refused(r),
     };
-    let position = music::tracks_in(&dir).iter().position(|x| x.file == t.file).unwrap_or(0);
+    let position = music::tracks_in(&dir)
+        .iter()
+        .position(|x| x.file == t.file)
+        .unwrap_or(0);
     let name = music::numbered(position + 1, &clean, &music::extension(&t.file));
     if let Err(r) = card_name(&name) {
         return refused(r);
@@ -312,7 +333,10 @@ fn upload_tracks(root: &Path, album: &str, req: &mut Request) -> Reply {
     // New tracks go after the ones already there, in the order they were sent, keeping a
     // number they came with only to sort among themselves.
     let all = music::tracks_in(&dir);
-    let mut order: Vec<Track> = before.iter().filter_map(|f| all.iter().find(|t| &t.file == f).cloned()).collect();
+    let mut order: Vec<Track> = before
+        .iter()
+        .filter_map(|f| all.iter().find(|t| &t.file == f).cloned())
+        .collect();
     for n in &names {
         if let Some(t) = all.iter().find(|t| &t.file == n) {
             if !order.iter().any(|o| o.file == t.file) {
@@ -371,7 +395,9 @@ fn cover(root: &Path, album: &str, req: &mut Request) -> Reply {
             }
         }
         "DELETE" => {
-            let Some(c) = music::cover_of(&dir) else { return Reply::error(404, "no cover") };
+            let Some(c) = music::cover_of(&dir) else {
+                return Reply::error(404, "no cover");
+            };
             match fs::remove_file(c) {
                 Ok(()) => ok(),
                 Err(_) => Reply::error(500, "delete failed"),
@@ -385,7 +411,11 @@ fn remove_other_covers(dir: &Path, keep: &str) {
     let Ok(rd) = fs::read_dir(dir) else { return };
     for e in rd.flatten() {
         let name = e.file_name().to_string_lossy().into_owned();
-        if name != keep && music::COVER_NAMES.iter().any(|c| c.eq_ignore_ascii_case(&name)) {
+        if name != keep
+            && music::COVER_NAMES
+                .iter()
+                .any(|c| c.eq_ignore_ascii_case(&name))
+        {
             let _ = fs::remove_file(e.path());
         }
     }

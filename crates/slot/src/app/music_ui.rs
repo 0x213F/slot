@@ -49,7 +49,12 @@ impl App {
             .and_then(|m| m.albums.get(m.album))
             .and_then(|a| albums.iter().position(|b| b.name == a.name))
             .unwrap_or(0);
-        self.music = Some(MusicUi { albums, album, face: keep.and_then(|m| m.face), ..Default::default() });
+        self.music = Some(MusicUi {
+            albums,
+            album,
+            face: keep.and_then(|m| m.face),
+            ..Default::default()
+        });
         self.phase = Phase::Music;
     }
 
@@ -68,13 +73,20 @@ impl App {
             }
             (None, Action::GbaDown(Btn::A)) => {
                 if m.albums.get(m.album).is_some_and(|a| !a.tracks.is_empty()) {
-                    m.disc = Some(Disc { highlight: 0, playing: None, moved_at: Some(now), paused: false });
+                    m.disc = Some(Disc {
+                        highlight: 0,
+                        playing: None,
+                        moved_at: Some(now),
+                        paused: false,
+                    });
                     m.elapsed_ms = 0;
                     m.total_ms = None;
                 }
             }
             (None, Action::GbaDown(Btn::B)) => {
-                self.phase = Phase::QuickMenu { row: QuickRow::Music };
+                self.phase = Phase::QuickMenu {
+                    row: QuickRow::Music,
+                };
             }
             (None, Action::QuickMenu) => self.phase = Phase::Shelf,
             (Some(d), Action::GbaDown(btn @ (Btn::Up | Btn::Down))) => {
@@ -119,7 +131,11 @@ impl App {
         if d.playing == Some(d.highlight) {
             return;
         }
-        if let Some(track) = m.albums.get(m.album).and_then(|a| a.tracks.get(d.highlight)) {
+        if let Some(track) = m
+            .albums
+            .get(m.album)
+            .and_then(|a| a.tracks.get(d.highlight))
+        {
             d.playing = Some(d.highlight);
             d.paused = false;
             m.elapsed_ms = 0;
@@ -129,7 +145,10 @@ impl App {
     }
 
     pub fn take_music_cmds(&mut self) -> Vec<MusicCmd> {
-        self.music.as_mut().map(|m| std::mem::take(&mut m.cmds)).unwrap_or_default()
+        self.music
+            .as_mut()
+            .map(|m| std::mem::take(&mut m.cmds))
+            .unwrap_or_default()
     }
 
     /// The Session reports how far the track has got.
@@ -185,7 +204,9 @@ impl App {
             album: m.album,
             name: album.map(|a| a.name.clone()).unwrap_or_default(),
             cover: album.and_then(|a| a.cover.clone()),
-            tracks: album.map(|a| a.tracks.iter().map(|t| t.title.clone()).collect()).unwrap_or_default(),
+            tracks: album
+                .map(|a| a.tracks.iter().map(|t| t.title.clone()).collect())
+                .unwrap_or_default(),
             disc: m.disc.is_some(),
             highlight: m.disc.as_ref().map_or(0, |d| d.highlight),
             playing: m.disc.as_ref().and_then(|d| d.playing),
@@ -207,9 +228,22 @@ impl App {
 
     pub(super) fn draw_music(&self, out: &mut Vec<Draw>) {
         let canvas = self.canvas();
-        out.push(Draw::Rect { x: 0.0, y: 0.0, w: canvas.w, h: canvas.h, colour: [0.106, 0.102, 0.094, 1.0] });
+        out.push(Draw::Rect {
+            x: 0.0,
+            y: 0.0,
+            w: canvas.w,
+            h: canvas.h,
+            colour: [0.106, 0.102, 0.094, 1.0],
+        });
         if let Some((tex, _, _)) = self.music_face() {
-            out.push(Draw::Tex { x: 0.0, y: 0.0, w: canvas.w, h: canvas.h, tex, alpha: 1.0 });
+            out.push(Draw::Tex {
+                x: 0.0,
+                y: 0.0,
+                w: canvas.w,
+                h: canvas.h,
+                tex,
+                alpha: 1.0,
+            });
         }
     }
 }

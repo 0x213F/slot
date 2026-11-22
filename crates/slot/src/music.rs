@@ -14,7 +14,13 @@ use crate::audio::Ring;
 
 pub const DIR: &str = "Music";
 pub const TRACK_EXTENSIONS: [&str; 1] = ["mp3"];
-pub const COVER_NAMES: [&str; 5] = ["cover.png", "cover.jpg", "cover.jpeg", "folder.png", "folder.jpg"];
+pub const COVER_NAMES: [&str; 5] = [
+    "cover.png",
+    "cover.jpg",
+    "cover.jpeg",
+    "folder.png",
+    "folder.jpg",
+];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Track {
@@ -50,8 +56,14 @@ pub fn split_name(file: &str) -> (Option<u32>, String) {
     let digits = stem.chars().take_while(|c| c.is_ascii_digit()).count();
     if (1..=3).contains(&digits) {
         let rest = &stem[digits..];
-        if let Some(sep) = rest.chars().next().filter(|c| matches!(c, ' ' | '.' | '-' | '_')) {
-            let title = rest[sep.len_utf8()..].trim_start_matches([' ', '-', '.', '_']).trim();
+        if let Some(sep) = rest
+            .chars()
+            .next()
+            .filter(|c| matches!(c, ' ' | '.' | '-' | '_'))
+        {
+            let title = rest[sep.len_utf8()..]
+                .trim_start_matches([' ', '-', '.', '_'])
+                .trim();
             if !title.is_empty() {
                 return (stem[..digits].parse().ok(), title.to_string());
             }
@@ -69,7 +81,13 @@ pub fn numbered(n: usize, title: &str, ext: &str) -> String {
 pub fn clean_title(title: &str) -> String {
     let s: String = title
         .chars()
-        .map(|c| if c.is_control() || "\\/:*?\"<>|".contains(c) { '-' } else { c })
+        .map(|c| {
+            if c.is_control() || "\\/:*?\"<>|".contains(c) {
+                '-'
+            } else {
+                c
+            }
+        })
         .collect();
     s.trim().trim_end_matches(['.', ' ']).to_string()
 }
@@ -107,7 +125,12 @@ pub fn tracks_in(dir: &Path) -> Vec<Track> {
                         return None;
                     }
                     let (number, title) = split_name(&file);
-                    Some(Track { path: e.path(), file, title, number })
+                    Some(Track {
+                        path: e.path(),
+                        file,
+                        title,
+                        number,
+                    })
                 })
                 .collect()
         })
@@ -233,7 +256,12 @@ fn decode(path: &Path, ring: &Ring, s: &Shared) -> Result<(), String> {
     let mut hint = Hint::new();
     hint.with_extension("mp3");
     let probed = symphonia::default::get_probe()
-        .format(&hint, mss, &FormatOptions::default(), &MetadataOptions::default())
+        .format(
+            &hint,
+            mss,
+            &FormatOptions::default(),
+            &MetadataOptions::default(),
+        )
         .map_err(|e| e.to_string())?;
     let mut format = probed.format;
     let track = format.default_track().ok_or("no audio track")?;
@@ -277,7 +305,11 @@ fn decode(path: &Path, ring: &Ring, s: &Shared) -> Result<(), String> {
         stereo.clear();
         for f in 0..frames {
             let l = samples[f * channels];
-            let r = if channels > 1 { samples[f * channels + 1] } else { l };
+            let r = if channels > 1 {
+                samples[f * channels + 1]
+            } else {
+                l
+            };
             stereo.push(l);
             stereo.push(r);
         }
@@ -293,7 +325,10 @@ fn decode(path: &Path, ring: &Ring, s: &Shared) -> Result<(), String> {
             &mut out
         } else {
             if resampler.as_ref().is_none_or(|(hz, _)| *hz != spec.rate) {
-                resampler = Some((spec.rate, crate::resample::Resampler::new(spec.rate as f64, rate as f64)));
+                resampler = Some((
+                    spec.rate,
+                    crate::resample::Resampler::new(spec.rate as f64, rate as f64),
+                ));
             }
             if let Some((_, r)) = resampler.as_mut() {
                 r.process(&stereo, &mut out);
@@ -439,8 +474,20 @@ impl Img<'_> {
         }
     }
 
-    fn text(&mut self, x: i32, y: i32, w: u32, h: u32, text: &str, px: f32, centred: bool, c: [u8; 3]) {
-        let Some(font) = slot_ui::text::label_font() else { return };
+    fn text(
+        &mut self,
+        x: i32,
+        y: i32,
+        w: u32,
+        h: u32,
+        text: &str,
+        px: f32,
+        centred: bool,
+        c: [u8; 3],
+    ) {
+        let Some(font) = slot_ui::text::label_font() else {
+            return;
+        };
         if w == 0 || h == 0 || text.is_empty() {
             return;
         }
@@ -461,7 +508,8 @@ impl Img<'_> {
             let o = ((yy as u32 * self.w + xx as u32) * 4) as usize;
             let a = a as u32;
             for k in 0..3 {
-                self.rgba[o + k] = ((c[k] as u32 * a + self.rgba[o + k] as u32 * (255 - a)) / 255) as u8;
+                self.rgba[o + k] =
+                    ((c[k] as u32 * a + self.rgba[o + k] as u32 * (255 - a)) / 255) as u8;
             }
         }
     }
@@ -470,7 +518,16 @@ impl Img<'_> {
     fn cover(&mut self, x: i32, y: i32, side: u32, cover: Option<&Cover>, name: &str) {
         let Some(c) = cover else {
             self.rect(x, y, side as i32, side as i32, [0xff, 0xff, 0xff]);
-            self.text(x + 12, y, side - 24, side, name, side as f32 / 7.0, true, [0, 0, 0]);
+            self.text(
+                x + 12,
+                y,
+                side - 24,
+                side,
+                name,
+                side as f32 / 7.0,
+                true,
+                [0, 0, 0],
+            );
             return;
         };
         for dy in 0..side {
@@ -521,12 +578,25 @@ fn clock(s: u64) -> String {
 pub fn render(view: &MusicView, cover: Option<&Cover>) -> Vec<u8> {
     let (w, h) = (view.w.max(1), view.h.max(1));
     let mut rgba = vec![0u8; (w * h * 4) as usize];
-    let mut img = Img { rgba: &mut rgba, w, h };
+    let mut img = Img {
+        rgba: &mut rgba,
+        w,
+        h,
+    };
     img.rect(0, 0, w as i32, h as i32, BG);
     let (wi, hi) = (w as i32, h as i32);
     if view.albums == 0 {
         img.text(20, hi / 2 - 60, w - 40, 50, "No music yet", 34.0, true, INK);
-        img.text(20, hi / 2, w - 40, 40, "Add albums at sp.local > Music", 22.0, true, DIM);
+        img.text(
+            20,
+            hi / 2,
+            w - 40,
+            40,
+            "Add albums at sp.local > Music",
+            22.0,
+            true,
+            DIM,
+        );
         img.text(20, hi - 50, w - 40, 36, "B Back", 20.0, true, DIM);
         return rgba;
     }
@@ -542,7 +612,16 @@ pub fn render(view: &MusicView, cover: Option<&Cover>) -> Vec<u8> {
             1 => "1 track".to_string(),
             n => format!("{n} tracks"),
         };
-        img.text(20, ty + 48, w - 40, 30, &format!("{} of {}  ·  {count}", view.album + 1, view.albums), 20.0, true, DIM);
+        img.text(
+            20,
+            ty + 48,
+            w - 40,
+            30,
+            &format!("{} of {}  ·  {count}", view.album + 1, view.albums),
+            20.0,
+            true,
+            DIM,
+        );
         if view.albums > 1 {
             let mid = y + side as i32 / 2;
             for (ax, flip) in [(x - 44, true), (x + side as i32 + 24, false)] {
@@ -554,7 +633,16 @@ pub fn render(view: &MusicView, cover: Option<&Cover>) -> Vec<u8> {
                 }
             }
         }
-        img.text(20, hi - 44, w - 40, 34, "A Play  ·  B Back", 20.0, true, DIM);
+        img.text(
+            20,
+            hi - 44,
+            w - 40,
+            34,
+            "A Play  ·  B Back",
+            20.0,
+            true,
+            DIM,
+        );
         return rgba;
     }
 
@@ -562,10 +650,28 @@ pub fn render(view: &MusicView, cover: Option<&Cover>) -> Vec<u8> {
     let pad = 24;
     let side = ((h as f32 * 0.42) as u32).min(w / 3);
     img.cover(pad, pad + 8, side, cover, &view.name);
-    img.text(pad, pad + 16 + side as i32, side, 40, &view.name, 24.0, true, INK);
+    img.text(
+        pad,
+        pad + 16 + side as i32,
+        side,
+        40,
+        &view.name,
+        24.0,
+        true,
+        INK,
+    );
     if let Some(p) = view.playing {
         let state = if view.paused { "Paused" } else { "Playing" };
-        img.text(pad, pad + 56 + side as i32, side, 30, &format!("{state} {}/{}", p + 1, view.tracks.len()), 18.0, true, DIM);
+        img.text(
+            pad,
+            pad + 56 + side as i32,
+            side,
+            30,
+            &format!("{state} {}/{}", p + 1, view.tracks.len()),
+            18.0,
+            true,
+            DIM,
+        );
     }
     let lx = pad * 2 + side as i32;
     let lw = (wi - lx - pad).max(40) as u32;
@@ -573,20 +679,45 @@ pub fn render(view: &MusicView, cover: Option<&Cover>) -> Vec<u8> {
     let list_top = pad;
     let list_bottom = hi - 96;
     let rows = ((list_bottom - list_top) / row_h).max(1) as usize;
-    let first = view.highlight.saturating_sub(rows / 2).min(view.tracks.len().saturating_sub(rows));
+    let first = view
+        .highlight
+        .saturating_sub(rows / 2)
+        .min(view.tracks.len().saturating_sub(rows));
     for (i, title) in view.tracks.iter().enumerate().skip(first).take(rows) {
         let y = list_top + (i - first) as i32 * row_h;
         let lit = i == view.highlight;
         if lit {
             img.rect(lx, y, lw as i32, row_h - 4, BAR);
         }
-        let ink = if lit || Some(i) == view.playing { INK } else { DIM };
+        let ink = if lit || Some(i) == view.playing {
+            INK
+        } else {
+            DIM
+        };
         if Some(i) == view.playing {
             img.triangle(lx + 10, y + (row_h - 4) / 2 - 8, 16, INK);
         } else {
-            img.text(lx, y, 34, (row_h - 4) as u32, &format!("{}", i + 1), 18.0, true, ink);
+            img.text(
+                lx,
+                y,
+                34,
+                (row_h - 4) as u32,
+                &format!("{}", i + 1),
+                18.0,
+                true,
+                ink,
+            );
         }
-        img.text(lx + 40, y, lw.saturating_sub(48), (row_h - 4) as u32, title, 22.0, false, ink);
+        img.text(
+            lx + 40,
+            y,
+            lw.saturating_sub(48),
+            (row_h - 4) as u32,
+            title,
+            22.0,
+            false,
+            ink,
+        );
     }
     // Progress.
     let by = hi - 84;
@@ -602,6 +733,15 @@ pub fn render(view: &MusicView, cover: Option<&Cover>) -> Vec<u8> {
         };
         img.text(pad, by + 10, 200, 30, &t, 18.0, false, DIM);
     }
-    img.text(20, hi - 44, w - 40, 34, "Up/Down Pick  ·  A Pause  ·  B Eject", 20.0, true, DIM);
+    img.text(
+        20,
+        hi - 44,
+        w - 40,
+        34,
+        "Up/Down Pick  ·  A Pause  ·  B Eject",
+        20.0,
+        true,
+        DIM,
+    );
     rgba
 }

@@ -10,11 +10,23 @@ fn put(root: &Path, rel: &str, data: &[u8]) {
 
 #[test]
 fn file_names_give_number_and_title() {
-    assert_eq!(split_name("07 Spanish Cabage.mp3"), (Some(7), "Spanish Cabage".into()));
+    assert_eq!(
+        split_name("07 Spanish Cabage.mp3"),
+        (Some(7), "Spanish Cabage".into())
+    );
     assert_eq!(split_name("1 - Intro.mp3"), (Some(1), "Intro".into()));
-    assert_eq!(split_name("04 Mr. Frosty.mp3"), (Some(4), "Mr. Frosty".into()));
-    assert_eq!(split_name("2026-06-10 Improv #1.mp3"), (None, "2026-06-10 Improv #1".into()));
-    assert_eq!(split_name("01 2026-06-10 Improv #1.mp3"), (Some(1), "2026-06-10 Improv #1".into()));
+    assert_eq!(
+        split_name("04 Mr. Frosty.mp3"),
+        (Some(4), "Mr. Frosty".into())
+    );
+    assert_eq!(
+        split_name("2026-06-10 Improv #1.mp3"),
+        (None, "2026-06-10 Improv #1".into())
+    );
+    assert_eq!(
+        split_name("01 2026-06-10 Improv #1.mp3"),
+        (Some(1), "2026-06-10 Improv #1".into())
+    );
     assert_eq!(split_name("710.mp3"), (None, "710".into()));
     assert_eq!(numbered(3, "Happy: Thing.", "mp3"), "03 Happy- Thing.mp3");
 }
@@ -109,7 +121,10 @@ fn loads_png_and_jpeg_covers() {
         let f = fs::File::create(&png_path).unwrap();
         let mut e = png::Encoder::new(f, 4, 2);
         e.set_color(png::ColorType::Rgba);
-        e.write_header().unwrap().write_image_data(&[255u8; 4 * 2 * 4]).unwrap();
+        e.write_header()
+            .unwrap()
+            .write_image_data(&[255u8; 4 * 2 * 4])
+            .unwrap();
     }
     let c = slot::music::load_cover(&png_path).unwrap();
     assert_eq!((c.w, c.h, c.rgb.len()), (4, 2, 24));
