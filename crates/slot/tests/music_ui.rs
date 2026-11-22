@@ -55,7 +55,7 @@ fn on_music() -> (tempfile::TempDir, App) {
 
 fn insert(a: &mut App) {
     press(a, Btn::A);
-    wait(a, SEATED_MS + 1500);
+    wait(a, SEATED_MS + 1900);
     a.take_music_cmds();
 }
 
@@ -88,8 +88,16 @@ fn the_case_opens_the_disc_seats_with_a_click_then_track_one_plays() {
     }
     assert!(clicked, "the disc clicks into the slot like a cart");
     wait(&mut a, 1000);
-    assert!(a.take_music_cmds().is_empty(), "played before 1.4 s");
-    wait(&mut a, 600);
+    let spin = a.music_spin();
+    wait(&mut a, 100);
+    assert_ne!(
+        a.music_spin(),
+        spin,
+        "the disc spins in the player before the music starts"
+    );
+    wait(&mut a, 500);
+    assert!(a.take_music_cmds().is_empty(), "played before 1.8 s");
+    wait(&mut a, 300);
     let cmds = a.take_music_cmds();
     assert!(
         matches!(&cmds[..], [MusicCmd::Play(p)] if p.ends_with("01 Sound Check.mp3")),

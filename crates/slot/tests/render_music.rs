@@ -155,8 +155,23 @@ fn the_jewel_cases_open_and_the_disc_slides_into_the_slot() {
         frames.windows(2).all(|w| differs(&w[0], &w[1]) > 0),
         "every insert frame moves"
     );
-    r.step(2400);
+    // the player fades in with the disc already turning, before track 1 starts at 1.8 s
+    let mut spin = Vec::new();
+    for i in 0..6 {
+        r.step(160);
+        spin.push(r.shot(&format!("2b-player-spinning-{i:02}")));
+    }
     assert_eq!(r.f.app().music_stage(), Some(MusicStage::Player));
+    assert_eq!(
+        r.f.app().music_state().unwrap().playing,
+        None,
+        "still in the 1.8 s wait"
+    );
+    assert!(
+        differs(&spin[4], &spin[5]) > 200,
+        "the disc turns while it waits"
+    );
+    r.step(1600);
     r.tap(Btn::Down);
     r.step(300);
     let player = r.shot("3-player");

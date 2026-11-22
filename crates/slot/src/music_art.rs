@@ -41,6 +41,7 @@ pub mod parts {
     pub const SLOT_FRONT: &[u8] = include_bytes!("../assets/music/slot_front.png");
     pub const SLOT_BACK_LIT: &[u8] = include_bytes!("../assets/music/slot_back_lit.png");
     pub const SLOT_FRONT_LIT: &[u8] = include_bytes!("../assets/music/slot_front_lit.png");
+    pub const BAND: &[u8] = include_bytes!("../assets/music/band.png");
     pub const MUSIC_TAB: &[u8] = include_bytes!("../assets/music/music_tab.png");
     pub const LEGEND_UP: &[u8] = include_bytes!("../assets/music/legend_dpad_up.png");
     pub const LEGEND_DOWN: &[u8] = include_bytes!("../assets/music/legend_dpad_down.png");

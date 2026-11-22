@@ -2,9 +2,9 @@
 //!
 //! Albums stand on a shelf as jewel cases. A on one opens the case, the disc slides down into
 //! the disc slot the way a cart goes into the cart slot (same catch-and-seat curve, same click),
-//! and the player fades in. 1.4 s after the disc seats, track 1 plays. Moving through the track
-//! list is choosing: the highlighted track becomes now playing 1.4 s after the last move. A
-//! pauses. B or MENU ejects: the player fades, the disc rises back into the case, the case
+//! and the player fades in with the disc already spinning. 1.8 s after the disc seats, track 1
+//! plays. Up is back, Down is next (the track starts 0.45 s after the last press), B or A
+//! pauses, Start or MENU ejects: the player fades, the disc rises back into the case, the case
 //! closes. The audio runs in the Session (it owns the audio ring), which takes `MusicCmd`s.
 
 use std::f32::consts::PI;
@@ -21,7 +21,8 @@ use crate::audio::Sfx;
 use crate::music::{self, Album};
 use crate::music_art::{self as art, PanelView};
 
-pub const CHOOSE_MS: Millis = 1400;
+/// Josh (2026-11-22): 1.8 s from the disc seating to track 1 (was 1.4 s).
+pub const CHOOSE_MS: Millis = 1800;
 /// Back and next start the track this long after the last press.
 const SKIP_MS: Millis = 450;
 const OPEN_S: f32 = 0.45;
@@ -72,6 +73,7 @@ pub struct PartFaces {
     pub slot_front: TexId,
     pub slot_back_lit: TexId,
     pub slot_front_lit: TexId,
+    pub band: TexId,
     pub tab: Face,
 }
 
@@ -265,7 +267,7 @@ impl App {
         }
     }
 
-    /// Every frame: the animation clock, the 1.4 s choose timer, the disc spin.
+    /// Every frame: the animation clock, the 1.8 s autoplay timer, the disc spin.
     pub(super) fn tick_music(&mut self, dt: f32) {
         let now = self.now();
         let in_music = matches!(self.phase, Phase::Music);
@@ -324,10 +326,9 @@ impl App {
             self.sfx = sfx;
         }
         let Some(m) = self.music.as_mut() else { return };
-        let spinning = m
-            .disc
-            .as_ref()
-            .is_some_and(|d| d.playing.is_some() && !d.paused);
+        // Josh: the disc spins as soon as the player shows, before the music starts; a pause stops it.
+        let shown = matches!(m.stage(), Stage::Reveal(_) | Stage::Player | Stage::Hide(_));
+        let spinning = shown && m.disc.as_ref().is_some_and(|d| !d.paused);
         if spinning {
             m.spin = (m.spin + dt * 2.0 * PI * SPIN_HZ) % (2.0 * PI);
         }
@@ -429,6 +430,11 @@ impl App {
             playing: m.disc.as_ref().and_then(|d| d.playing),
             paused: m.disc.as_ref().is_some_and(|d| d.paused),
         })
+    }
+
+    /// The disc's turn in radians (for tests).
+    pub fn music_spin(&self) -> f32 {
+        self.music.as_ref().map_or(0.0, |m| m.spin)
     }
 
     pub fn music_stage(&self) -> Option<Stage> {
@@ -911,21 +917,8 @@ impl Scene<'_> {
                 alpha: a,
             });
         }
-        let lit = (self.p.slot_back_lit, self.p.slot_front_lit);
-        draw_slot_back(c, Some(lit), a, out);
-        if let Some(f) = faces {
-            let (cx, cy) = self.disc_centre(1.0);
-            out.push(Draw::Turned {
-                x: cx - DISC_R,
-                y: cy - DISC_R,
-                w: 2.0 * DISC_R,
-                h: 2.0 * DISC_R,
-                tex: f.disc,
-                alpha: a,
-                turn: self.m.spin + 1.4,
-            });
-        }
-        draw_slot_front(c, Some(lit), a, out);
+        // Josh: the player's bottom row is just the bar with the hints, no slot in the middle.
+        draw_slot_back(c, Some((self.p.band, self.p.band)), a, out);
         if let Some((tex, w, h)) = self.m.faces.hints {
             out.push(Draw::Tex {
                 x: 0.0,

@@ -2568,6 +2568,7 @@ fn sync_music(app: &mut App, compositor: &mut Compositor, state: &mut MusicFace)
             slot_front: up(parts::SLOT_FRONT).0,
             slot_back_lit: up(parts::SLOT_BACK_LIT).0,
             slot_front_lit: up(parts::SLOT_FRONT_LIT).0,
+            band: up(parts::BAND).0,
             tab,
         });
         let empty = art::empty_note(want.w);
