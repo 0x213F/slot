@@ -407,3 +407,104 @@ export function uploadFiles<T = { ok: boolean; files: string[] }>(
 
   return { promise, abort: () => xhr.abort() }
 }
+
+// Josh's build: music albums (crates/slot/src/server/music.rs). Album = folder under Music/,
+// tracks are "NN Title.mp3", so order and titles are the file names.
+export interface MusicTrack {
+  file: string
+  title: string
+  number: number | null
+  size: number
+  url: string
+}
+
+export interface MusicAlbum {
+  name: string
+  hasCover: boolean
+  coverUrl: string | null
+  trackCount: number
+  size: number
+  tracks: MusicTrack[]
+}
+
+function albumBase(album: string): string {
+  return `/api/music/${encodeURIComponent(album)}`
+}
+
+async function musicCall(path: string, init: RequestInit | undefined, what: string): Promise<Response> {
+  const res = await request(path, init)
+  if (!res.ok) {
+    let message = `${what} ${res.status}`
+    try {
+      message = (await res.json()).error ?? message
+    } catch {}
+    throw new Error(message)
+  }
+  return res
+}
+
+export async function listAlbums(): Promise<MusicAlbum[]> {
+  return (await (await musicCall('/api/music', undefined, 'listAlbums')).json()).albums
+}
+
+export async function createAlbum(name: string): Promise<void> {
+  await musicCall(albumBase(name), { method: 'PUT' }, 'createAlbum')
+}
+
+export async function renameAlbum(album: string, name: string): Promise<void> {
+  await musicCall(`${albumBase(album)}/rename?name=${encodeURIComponent(name)}`, { method: 'POST' }, 'renameAlbum')
+}
+
+export async function deleteAlbum(album: string): Promise<void> {
+  await musicCall(albumBase(album), { method: 'DELETE' }, 'deleteAlbum')
+}
+
+export async function setAlbumCover(album: string, image: Blob): Promise<void> {
+  await musicCall(`${albumBase(album)}/cover`, { method: 'POST', body: await image.arrayBuffer() }, 'setAlbumCover')
+}
+
+export async function deleteAlbumCover(album: string): Promise<void> {
+  await musicCall(`${albumBase(album)}/cover`, { method: 'DELETE' }, 'deleteAlbumCover')
+}
+
+export async function reorderTracks(album: string, files: string[]): Promise<MusicAlbum> {
+  const res = await musicCall(`${albumBase(album)}/order`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ tracks: files }),
+  }, 'reorderTracks')
+  return res.json()
+}
+
+export async function retitleTrack(album: string, file: string, title: string): Promise<void> {
+  await musicCall(
+    `${albumBase(album)}/tracks/${encodeURIComponent(file)}/rename?title=${encodeURIComponent(title)}`,
+    { method: 'POST' },
+    'retitleTrack',
+  )
+}
+
+export async function deleteTrack(album: string, file: string): Promise<void> {
+  await musicCall(`${albumBase(album)}/tracks/${encodeURIComponent(file)}`, { method: 'DELETE' }, 'deleteTrack')
+}
+
+export async function trackBlob(album: string, file: string): Promise<string> {
+  const res = await musicCall(`${albumBase(album)}/tracks/${encodeURIComponent(file)}`, undefined, 'trackBlob')
+  return URL.createObjectURL(await res.blob())
+}
+
+export async function albumCoverBlob(coverUrl: string): Promise<string | null> {
+  const res = await request(coverUrl, undefined, true)
+  if (!res.ok) return null
+  return URL.createObjectURL(await res.blob())
+}
+
+/** Upload tracks to an album (made if missing); new ones go after the existing tracks. */
+export function uploadTracks(album: string, files: File[], onProgress?: (pct: number) => void) {
+  return uploadFiles<MusicAlbum & { ok: boolean; added: number; skipped: string[] }>(
+    'music',
+    [album, 'tracks'],
+    files,
+    onProgress,
+  )
+}

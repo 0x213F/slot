@@ -41,6 +41,7 @@ pub struct Session {
     fixed_present: bool,
     sunlight_sent: Option<u8>,
     buzz_ends: Option<Instant>,
+    music: Option<crate::music::Playing>,
 }
 
 impl Session {
@@ -70,6 +71,7 @@ impl Session {
             fixed_present: false,
             sunlight_sent: None,
             buzz_ends: None,
+            music: None,
         };
         // A game left running comes straight back. Its core loads on its own thread, so start it
         // now and let the card read overlap the rest of the boot. Waiting for the first update
@@ -89,6 +91,42 @@ impl Session {
         let mut samples = sfx.render(rate);
         crate::audio::volume::apply(&mut samples, self.app.output_volume());
         ring.mix(&samples);
+    }
+
+    /// Josh's build: the Music screen's player (see app/music_ui.rs).
+    fn sync_music(&mut self) {
+        use crate::app::MusicCmd;
+        for cmd in self.app.take_music_cmds() {
+            match cmd {
+                MusicCmd::Play(path) => {
+                    if let Some(old) = self.music.take() {
+                        old.stop();
+                        self.sink.ring().hush();
+                    }
+                    let volume = self.app.output_volume();
+                    self.music = Some(crate::music::Playing::start(path, self.sink.ring(), volume));
+                }
+                MusicCmd::Pause(paused) => {
+                    if let Some(p) = &self.music {
+                        p.set_paused(paused);
+                    }
+                }
+                MusicCmd::Stop => {
+                    if let Some(old) = self.music.take() {
+                        old.stop();
+                        self.sink.ring().hush();
+                    }
+                }
+            }
+        }
+        let Some(p) = &self.music else { return };
+        p.set_volume(self.app.output_volume());
+        let (pos, dur, done) = (p.position_ms(), p.duration_ms(), p.finished());
+        self.app.set_music_progress(pos, dur);
+        if done {
+            self.music = None;
+            self.app.music_track_ended();
+        }
     }
 
     fn play_print_cue(&mut self, cue: Cue) {
@@ -403,6 +441,7 @@ impl Session {
         if let Some(sfx) = self.app.take_sfx() {
             self.play_sfx(sfx);
         }
+        self.sync_music();
         for cue in self.app.take_print_cues() {
             self.play_print_cue(cue);
         }

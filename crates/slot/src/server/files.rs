@@ -346,7 +346,7 @@ fn post(req: &mut Request, root: &Path, dir: &[String]) -> Reply {
     }
 }
 
-fn boundary(ctype: &str) -> Option<String> {
+pub(super) fn boundary(ctype: &str) -> Option<String> {
     if !ctype.to_ascii_lowercase().starts_with("multipart/") {
         return None;
     }
@@ -359,7 +359,7 @@ fn boundary(ctype: &str) -> Option<String> {
     (!value.is_empty()).then(|| value.to_string())
 }
 
-enum Failure {
+pub(super) enum Failure {
     Refused(Refused),
     Io,
 }
@@ -439,7 +439,7 @@ fn filename_of(headers: &str) -> Option<String> {
     Some(raw.rsplit(['/', '\\']).next().unwrap_or(raw).to_string())
 }
 
-fn upload(root: &Path, dir: &[String], body: &mut Body, boundary: &str) -> Result<Vec<String>, Failure> {
+pub(super) fn upload(root: &Path, dir: &[String], body: &mut Body, boundary: &str) -> Result<Vec<String>, Failure> {
     let delim = format!("\r\n--{boundary}").into_bytes();
     let mut parts = Parts { body, buf: b"\r\n".to_vec() };
     let mut written = Vec::new();

@@ -2,6 +2,7 @@ mod carts;
 mod files;
 mod games;
 mod http;
+mod music;
 mod net;
 mod paths;
 mod refs;
@@ -34,6 +35,7 @@ pub fn route(root: &Path, req: Request) -> Reply {
         Some("fs") => files::fs(root, req),
         Some("tags") => games::tags(req),
         Some("games") => games::games(root, req),
+        Some("music") => music::music(root, req),
         Some(name) if files::folder(name).is_some() => files::resource(root, req),
         _ => Reply::error(404, "not found"),
     }
@@ -52,7 +54,7 @@ fn web_file(root: &Path, segments: &[String]) -> Option<PathBuf> {
     (full.starts_with(&base) && full.is_file()).then_some(full)
 }
 
-const PAGE_ROUTES: [&str; 5] = ["dashboard", "platform", "browse", "tools", "view"];
+const PAGE_ROUTES: [&str; 6] = ["dashboard", "platform", "browse", "tools", "view", "music"];
 
 fn static_page(root: &Path, req: &Request) -> Reply {
     if req.method != "GET" && req.method != "HEAD" {

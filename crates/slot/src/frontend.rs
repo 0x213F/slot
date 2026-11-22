@@ -63,6 +63,7 @@ pub struct Frontend {
     clocks: Clocks,
     box_art: BoxArtSync,
     about: AboutFace,
+    music_face: MusicFace,
     update_text: UpdateText,
     fetch_sync: FetchSync,
     studio_sync: StudioSync,
@@ -582,6 +583,7 @@ impl Frontend {
             clocks: Clocks::default(),
             box_art: BoxArtSync::default(),
             about: AboutFace::default(),
+            music_face: MusicFace::default(),
             update_text: UpdateText::default(),
             fetch_sync: FetchSync::new(),
             studio_sync: StudioSync::new(),
@@ -1152,6 +1154,7 @@ impl Frontend {
         sync_box_art(self.session.app_mut(), compositor, &mut self.box_art);
         sync_binding_faces(self.session.app_mut(), compositor);
         sync_about(self.session.app_mut(), compositor, &mut self.about);
+        sync_music(self.session.app_mut(), compositor, &mut self.music_face);
         sync_update(self.session.app_mut(), compositor, &mut self.update_text);
         sync_fetch_art(self.session.app_mut(), compositor, &mut self.fetch_sync);
         sync_studio(self.session.app_mut(), compositor, &mut self.studio_sync);
@@ -2514,6 +2517,32 @@ fn sync_update(app: &mut App, compositor: &mut Compositor, state: &mut UpdateTex
         faces.push((upload(compositor, &mut state.detail, detail), dw, dh));
     }
     app.set_update_faces(faces);
+}
+
+#[derive(Default)]
+struct MusicFace {
+    tex: Option<TexId>,
+    shown: Option<crate::music::MusicView>,
+    cover: Option<crate::music::Cover>,
+    cover_tried: Option<std::path::PathBuf>,
+}
+
+fn sync_music(app: &mut App, compositor: &mut Compositor, state: &mut MusicFace) {
+    let Some(view) = app.music_view() else {
+        state.shown = None;
+        return;
+    };
+    if state.shown.as_ref() == Some(&view) && app.music_face().is_some() {
+        return;
+    }
+    if view.cover != state.cover_tried {
+        state.cover_tried = view.cover.clone();
+        state.cover = view.cover.as_deref().and_then(crate::music::load_cover);
+    }
+    let rgba = crate::music::render(&view, state.cover.as_ref());
+    let id = upload_rgba(compositor, &mut state.tex, view.w, view.h, &rgba);
+    app.set_music_face((id, view.w, view.h));
+    state.shown = Some(view);
 }
 
 fn sync_about(app: &mut App, compositor: &mut Compositor, state: &mut AboutFace) {

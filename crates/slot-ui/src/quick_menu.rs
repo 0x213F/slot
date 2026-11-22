@@ -146,10 +146,11 @@ pub enum QuickRow {
     Overlay,
     BatteryDisplay,
     System,
+    Music,
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 135 + cfg!(feature = "nds") as usize] = [
+    pub const ALL: [QuickRow; 136 + cfg!(feature = "nds") as usize] = [
         QuickRow::FastForward,
         QuickRow::FastForwardSound,
         QuickRow::Screen,
@@ -287,11 +288,14 @@ impl QuickRow {
         QuickRow::Overlay,
         QuickRow::BatteryDisplay,
         QuickRow::System,
+        QuickRow::Music,
     ];
 
     // Josh's build: no Shelf (General) page; its settings are baked in (slot_state::baked).
     // Josh's build: no Screen row on the main menu.
-    pub const MAIN: [QuickRow; 4] = [
+    // Josh's build: Music first.
+    pub const MAIN: [QuickRow; 5] = [
+        QuickRow::Music,
         QuickRow::Game,
         QuickRow::Controls,
         QuickRow::Network,
@@ -693,6 +697,7 @@ impl QuickRow {
             QuickRow::Contrast | QuickRow::PlayContrast => "Contrast",
             QuickRow::DateTime => "Date & Time",
             QuickRow::About => "About",
+            QuickRow::Music => "Music",
             QuickRow::GbaShader => "Shader",
             QuickRow::GbShader => "Shader",
             QuickRow::GbcShader => "Shader",
@@ -822,6 +827,7 @@ impl QuickRow {
             QuickRow::DateTime
                 | QuickRow::FetchArt
                 | QuickRow::About
+                | QuickRow::Music
                 | QuickRow::Screen
                 | QuickRow::Game
                 | QuickRow::Resume

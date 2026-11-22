@@ -9,8 +9,9 @@ import browse from './en/browse'
 import dialogs from './en/dialogs'
 import fileSlot from './en/fileSlot'
 import agents from './en/agents'
+import music from './en/music'
 
-const en = { common, dashboard, tools, login, platform, game, browse, dialogs, fileSlot, agents }
+const en = { common, dashboard, tools, login, platform, game, browse, dialogs, fileSlot, agents, music }
 
 export const i18n = createI18n({
   legacy: false,

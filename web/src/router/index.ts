@@ -16,6 +16,7 @@ const router = createRouter({
     { path: '/dashboard/tools', redirect: { name: 'tools-files' } },
     { path: '/dashboard/:tab?', name: 'dashboard', component: DashboardView, props: true },
     { path: '/tools/files', name: 'tools-files', component: FileManagerView },
+    { path: '/music', name: 'music', component: () => import('@/views/MusicView.vue') },
     { path: '/tools/agents', name: 'tools-agents', component: () => import('@/views/AgentsView.vue') },
     { path: '/tools/boot-logo', name: 'boot-logo', component: () => import('@/views/BootLogoView.vue') },
     { path: '/platform/GBAV', redirect: '/platform/GBA/video' },

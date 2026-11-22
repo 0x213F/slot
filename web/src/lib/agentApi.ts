@@ -159,6 +159,79 @@ export const API_GROUPS: EndpointGroup[] = [
       },
     ],
   },
+  {
+    id: 'music',
+    title: 'Music (albums for MENU > Music)',
+    endpoints: [
+      {
+        method: 'GET',
+        path: '/api/music',
+        returns: '{"folder":"Music","albums":[{"name","hasCover","coverUrl","trackCount","size","tracks":[{"file","title","number","size","url"}]}]}',
+        note: 'An album is a folder Music/{album}/. Tracks are MP3 files named "NN Title.mp3": the number is the order, the rest is the title shown on the SP.',
+      },
+      {
+        method: 'PUT',
+        path: '/api/music/{album}',
+        returns: '{"ok":true}',
+        note: 'Makes an empty album (201; {"existed":true} if it was already there).',
+      },
+      {
+        method: 'POST',
+        path: '/api/music/{album}/tracks',
+        body: 'multipart/form-data, one or more MP3 file parts.',
+        returns: 'The album, plus "added" and "skipped" (non-MP3 files, not kept).',
+        note: 'Makes the album if needed. New tracks go after the existing ones in the order sent and are renamed "NN Title.mp3".',
+      },
+      {
+        method: 'POST',
+        path: '/api/music/{album}/order',
+        body: '{"tracks":["01 a.mp3","02 b.mp3",...]} with every current file name exactly once',
+        returns: 'The album with the new file names.',
+        note: '409 if the list does not match the album (list again first).',
+      },
+      {
+        method: 'POST',
+        path: '/api/music/{album}/tracks/{file}/rename',
+        params: 'title: the new track title (the number is kept)',
+        returns: '{"ok":true,"file":"03 New Title.mp3"}',
+      },
+      {
+        method: 'DELETE',
+        path: '/api/music/{album}/tracks/{file}',
+        returns: '{"ok":true}',
+        note: 'The remaining tracks are renumbered.',
+      },
+      {
+        method: 'POST',
+        path: '/api/music/{album}/rename',
+        params: 'name: the new album name',
+        returns: '{"ok":true}',
+      },
+      {
+        method: 'DELETE',
+        path: '/api/music/{album}',
+        returns: '{"ok":true}',
+        note: 'Deletes the album folder with all its tracks and cover. No undo.',
+      },
+      {
+        method: 'GET',
+        path: '/api/music/{album}/cover',
+        returns: 'The cover image (cover.png or cover.jpg).',
+      },
+      {
+        method: 'POST',
+        path: '/api/music/{album}/cover',
+        body: 'The raw PNG or JPEG bytes (max 8 MB). Square, about 600x600, looks best.',
+        returns: '{"ok":true}',
+        note: 'Saved as cover.png or cover.jpg, replacing any other cover. DELETE removes it.',
+      },
+      {
+        method: 'GET',
+        path: '/api/music/{album}/tracks/{file}',
+        returns: 'The MP3 file.',
+      },
+    ],
+  },
 ]
 
 export const ERRORS_NOTE =
@@ -175,7 +248,7 @@ function endpointLine(e: Endpoint): string {
 
 export function agentPrompt(base: string): string {
   const reference = API_GROUPS.map(g => `${g.title}:\n${g.endpoints.map(endpointLine).join('\n')}`).join('\n\n')
-  return `You can manage the games, cartridge pictures, saves and save states on my handheld game console (running slot) through its Gamebit HTTP API on my local network.
+  return `You can manage the games, cartridge pictures, saves, save states and music albums on my handheld game console (running slot) through its Gamebit HTTP API on my local network.
 
 Base URL: ${base}
 (If that does not answer, try http://sp.local (sp-2.local and so on if another device already has the name), or the IP shown on the device. Port 2003 is used when 80 is taken.)
@@ -200,6 +273,7 @@ curl -s -u ${BASIC_USER}:PIN --data-binary @"Metroid Fusion.sav" "${base}/api/ga
 curl -s -u ${BASIC_USER}:PIN -F "file=@Metroid Fusion.gba" ${base}/api/roms/GBA
 curl -s -u ${BASIC_USER}:PIN -H "Content-Type: image/png" --data-binary @label.png ${base}/api/games/GBA/3/art
 curl -s -u ${BASIC_USER}:PIN -X DELETE "${base}/api/games/GBA/3?rom=Metroid%20Fusion.gba"
+curl -s -u ${BASIC_USER}:PIN -F "file=@01 Song.mp3" "${base}/api/music/My%20Album/tracks"
 Use --data-binary (never -d, which strips newlines) for raw uploads. Percent-encode spaces and other special characters in paths and query values.
 
 Rules:
