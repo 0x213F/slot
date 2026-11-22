@@ -1,7 +1,8 @@
 mod common;
 
 use common::{app_booting_at, tmp_root_with_carts, CLOCK_IS_SET};
-use slot::app::{App, MusicCmd, Phase};
+use slot::app::{App, MusicCmd, MusicStage, Phase};
+use slot::audio::Sfx;
 use slot_input::{Action, Btn};
 use slot_store::{write_slot_state, SlotState};
 use slot_ui::QuickRow;
@@ -16,6 +17,9 @@ fn wait(a: &mut App, ms: u32) {
         a.update(0.010);
     }
 }
+
+/// Open, slide in, seat: the disc is home 0.45 + 0.45 s after A.
+const SEATED_MS: u32 = 900;
 
 fn on_music() -> (tempfile::TempDir, App) {
     let d = tmp_root_with_carts(&["Emerald", "Fusion"]);
@@ -49,61 +53,135 @@ fn on_music() -> (tempfile::TempDir, App) {
     (d, a)
 }
 
+fn insert(a: &mut App) {
+    press(a, Btn::A);
+    wait(a, SEATED_MS + 1500);
+    a.take_music_cmds();
+}
+
 #[test]
-fn inserting_an_album_plays_track_one_after_the_pause() {
+fn the_case_opens_the_disc_seats_with_a_click_then_track_one_plays() {
     let (_d, mut a) = on_music();
-    let v = a.music_view().unwrap();
-    assert_eq!((v.albums, v.name.as_str(), v.disc), (2, "Demos", false));
+    let s = a.music_state().unwrap();
+    assert_eq!((s.albums, s.name.as_str(), s.disc), (2, "Demos", false));
     press(&mut a, Btn::Right);
-    assert_eq!(a.music_view().unwrap().name, "Live");
-    press(&mut a, Btn::A);
-    assert!(a.music_view().unwrap().disc);
-    wait(&mut a, 1000);
-    assert!(
-        a.take_music_cmds().is_empty(),
-        "played before the 1.4 s insert"
+    assert_eq!(a.music_state().unwrap().name, "Live");
+    press(&mut a, Btn::Right);
+    assert_eq!(
+        a.music_state().unwrap().name,
+        "Live",
+        "the shelf stops at the last album"
     );
+    press(&mut a, Btn::A);
+    assert!(matches!(a.music_stage(), Some(MusicStage::Open(_))));
+    assert!(a.expects_sound(), "keeps the audio awake for the click");
+    wait(&mut a, 460);
+    assert!(
+        matches!(a.music_stage(), Some(MusicStage::Insert(_))),
+        "{:?}",
+        a.music_stage()
+    );
+    let mut clicked = false;
+    for _ in 0..50 {
+        a.update(0.010);
+        clicked |= a.take_sfx() == Some(Sfx::Insert);
+    }
+    assert!(clicked, "the disc clicks into the slot like a cart");
+    wait(&mut a, 1000);
+    assert!(a.take_music_cmds().is_empty(), "played before 1.4 s");
     wait(&mut a, 600);
     let cmds = a.take_music_cmds();
     assert!(
         matches!(&cmds[..], [MusicCmd::Play(p)] if p.ends_with("01 Sound Check.mp3")),
         "{cmds:?}"
     );
-    assert!(a.expects_sound());
+    assert_eq!(a.music_stage(), Some(MusicStage::Player));
 }
 
 #[test]
-fn moving_the_highlight_chooses_after_it_settles_and_tracks_run_on() {
+fn up_is_back_down_is_next_b_pauses() {
     let (_d, mut a) = on_music();
-    press(&mut a, Btn::A);
-    wait(&mut a, 1500);
-    a.take_music_cmds();
+    insert(&mut a);
     press(&mut a, Btn::Down);
-    wait(&mut a, 700);
-    press(&mut a, Btn::Up);
-    press(&mut a, Btn::Down);
-    wait(&mut a, 700);
+    wait(&mut a, 200);
     assert!(
         a.take_music_cmds().is_empty(),
-        "each move restarts the wait"
+        "waits a moment in case you press again"
     );
-    wait(&mut a, 800);
+    wait(&mut a, 400);
     let cmds = a.take_music_cmds();
     assert!(
         matches!(&cmds[..], [MusicCmd::Play(p)] if p.ends_with("02 Back Together.mp3")),
         "{cmds:?}"
     );
-    press(&mut a, Btn::A);
+    press(&mut a, Btn::Down);
+    wait(&mut a, 600);
+    assert!(
+        a.take_music_cmds().is_empty(),
+        "no next after the last track"
+    );
+    press(&mut a, Btn::Up);
+    wait(&mut a, 600);
+    let cmds = a.take_music_cmds();
+    assert!(
+        matches!(&cmds[..], [MusicCmd::Play(p)] if p.ends_with("01 710.mp3")),
+        "{cmds:?}"
+    );
+    press(&mut a, Btn::Up);
+    wait(&mut a, 600);
+    let cmds = a.take_music_cmds();
+    assert!(
+        matches!(&cmds[..], [MusicCmd::Play(p)] if p.ends_with("01 710.mp3")),
+        "back on track 1 restarts it: {cmds:?}"
+    );
+    press(&mut a, Btn::B);
     assert_eq!(a.take_music_cmds(), [MusicCmd::Pause(true)]);
+    assert_eq!(
+        a.music_stage(),
+        Some(MusicStage::Player),
+        "B no longer ejects"
+    );
+    press(&mut a, Btn::A);
+    assert_eq!(a.take_music_cmds(), [MusicCmd::Pause(false)]);
+    a.music_track_ended();
     a.music_track_ended();
     assert_eq!(
-        a.music_view().unwrap().playing,
+        a.music_state().unwrap().playing,
         None,
         "stops after the last track"
     );
-    press(&mut a, Btn::B);
+}
+
+#[test]
+fn start_ejects_too() {
+    let (_d, mut a) = on_music();
+    insert(&mut a);
+    press(&mut a, Btn::Start);
     assert_eq!(a.take_music_cmds(), [MusicCmd::Stop]);
-    assert!(!a.music_view().unwrap().disc);
+    assert!(matches!(a.music_stage(), Some(MusicStage::Hide(_))));
+}
+
+#[test]
+fn eject_runs_the_animation_backwards_to_the_shelf() {
+    let (_d, mut a) = on_music();
+    insert(&mut a);
+    a.apply(Action::QuickMenu);
+    assert_eq!(a.take_music_cmds(), [MusicCmd::Stop]);
+    assert!(matches!(a.music_stage(), Some(MusicStage::Hide(_))));
+    let mut ejected = false;
+    for _ in 0..100 {
+        a.update(0.010);
+        ejected |= a.take_sfx() == Some(Sfx::Eject);
+    }
+    assert!(ejected, "eject click");
+    wait(&mut a, 600);
+    let s = a.music_state().unwrap();
+    assert!(
+        s.stage_shelf && !s.disc,
+        "back on the shelf: {:?}",
+        a.music_stage()
+    );
+    assert!(matches!(a.phase(), Phase::Music));
     press(&mut a, Btn::B);
     assert_eq!(a.quick_menu(), Some(QuickRow::Music));
 }
@@ -111,16 +189,12 @@ fn moving_the_highlight_chooses_after_it_settles_and_tracks_run_on() {
 #[test]
 fn track_end_moves_to_the_next() {
     let (_d, mut a) = on_music();
-    press(&mut a, Btn::A);
-    wait(&mut a, 1500);
-    a.take_music_cmds();
+    insert(&mut a);
     a.music_track_ended();
     let cmds = a.take_music_cmds();
     assert!(
         matches!(&cmds[..], [MusicCmd::Play(p)] if p.ends_with("02 Back Together.mp3")),
         "{cmds:?}"
     );
-    assert_eq!(a.music_view().unwrap().highlight, 1);
-    a.apply(Action::QuickMenu);
-    assert_eq!(a.take_music_cmds(), [MusicCmd::Stop]);
+    assert_eq!(a.music_state().unwrap().highlight, 1);
 }

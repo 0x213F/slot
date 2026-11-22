@@ -379,7 +379,9 @@ pub fn draw_empty_slot(canvas: Canvas, slot: Option<(TexId, TexId)>, out: &mut V
     draw_slot_front(canvas, slot, 1.0, out);
 }
 
-fn travel(seat: f32, catch: f32) -> f32 {
+/// How far along its path a cart (or, in Josh's build, a disc) is at `seat`: fast to the lip, a
+/// catch while it bites, then home. `catch` is the fraction of the path where it meets the lip.
+pub fn travel(seat: f32, catch: f32) -> f32 {
     if seat < CATCH_IN {
         catch * ease(seat / CATCH_IN)
     } else if seat < CATCH_OUT {

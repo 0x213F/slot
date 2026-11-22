@@ -47,6 +47,7 @@ pub mod link_start;
 pub mod link_state;
 pub mod loading_mark;
 pub mod music;
+pub mod music_art;
 pub mod network_faces;
 pub mod networks;
 pub mod pacer;

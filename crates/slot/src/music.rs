@@ -378,29 +378,55 @@ fn feed(ring: &Ring, samples: &[i16], s: &Shared) -> bool {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Screen
+// Tags and covers
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MusicView {
-    pub w: u32,
-    pub h: u32,
-    pub albums: usize,
-    pub album: usize,
-    pub name: String,
-    pub cover: Option<PathBuf>,
-    pub tracks: Vec<String>,
-    pub disc: bool,
-    pub highlight: usize,
-    pub playing: Option<usize>,
-    pub paused: bool,
-    pub elapsed_s: u64,
-    pub total_s: Option<u64>,
+/// The artist from the first track's tags, if it has one.
+pub fn artist_of(album: &Album) -> Option<String> {
+    use symphonia::core::meta::{MetadataRevision, StandardTagKey};
+    let track = album.tracks.first()?;
+    let file = File::open(&track.path).ok()?;
+    let mss = symphonia::core::io::MediaSourceStream::new(Box::new(file), Default::default());
+    let mut hint = symphonia::core::probe::Hint::new();
+    hint.with_extension("mp3");
+    let mut probed = symphonia::default::get_probe()
+        .format(&hint, mss, &Default::default(), &Default::default())
+        .ok()?;
+    let pick = |rev: &MetadataRevision| {
+        let tag = |key| {
+            rev.tags()
+                .iter()
+                .find(|t| t.std_key == Some(key))
+                .map(|t| t.value.to_string().trim().to_string())
+                .filter(|v| !v.is_empty())
+        };
+        tag(StandardTagKey::AlbumArtist).or_else(|| tag(StandardTagKey::Artist))
+    };
+    if let Some(found) = probed
+        .metadata
+        .get()
+        .as_ref()
+        .and_then(|m| m.current().and_then(pick))
+    {
+        return Some(found);
+    }
+    let meta = probed.format.metadata();
+    meta.current().and_then(pick)
 }
 
-const BG: [u8; 3] = [0x1b, 0x1a, 0x18];
-const INK: [u8; 3] = [0xf6, 0xf4, 0xef];
-const DIM: [u8; 3] = [0x8d, 0x8a, 0x84];
-const BAR: [u8; 3] = [0x3a, 0x38, 0x34];
+/// A track's length in seconds from its header (no full decode).
+pub fn duration_of(path: &Path) -> Option<u64> {
+    let file = File::open(path).ok()?;
+    let mss = symphonia::core::io::MediaSourceStream::new(Box::new(file), Default::default());
+    let mut hint = symphonia::core::probe::Hint::new();
+    hint.with_extension("mp3");
+    let probed = symphonia::default::get_probe()
+        .format(&hint, mss, &Default::default(), &Default::default())
+        .ok()?;
+    let track = probed.format.default_track()?;
+    let n = track.codec_params.n_frames?;
+    let hz = track.codec_params.sample_rate? as u64;
+    (hz > 0).then(|| n / hz)
+}
 
 pub struct Cover {
     pub path: PathBuf,
@@ -456,292 +482,4 @@ pub fn load_cover(path: &Path) -> Option<Cover> {
         w,
         h,
     })
-}
-
-struct Img<'a> {
-    rgba: &'a mut [u8],
-    w: u32,
-    h: u32,
-}
-
-impl Img<'_> {
-    fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, c: [u8; 3]) {
-        for yy in y.max(0)..(y + h).min(self.h as i32) {
-            for xx in x.max(0)..(x + w).min(self.w as i32) {
-                let i = ((yy as u32 * self.w + xx as u32) * 4) as usize;
-                self.rgba[i..i + 4].copy_from_slice(&[c[0], c[1], c[2], 0xff]);
-            }
-        }
-    }
-
-    fn text(
-        &mut self,
-        x: i32,
-        y: i32,
-        w: u32,
-        h: u32,
-        text: &str,
-        px: f32,
-        centred: bool,
-        c: [u8; 3],
-    ) {
-        let Some(font) = slot_ui::text::label_font() else {
-            return;
-        };
-        if w == 0 || h == 0 || text.is_empty() {
-            return;
-        }
-        let layout = slot_ui::text::fit(font, text, w as f32, 1, px, (px * 0.6).max(10.0));
-        let cov = if centred {
-            slot_ui::text::coverage(w, h, &layout)
-        } else {
-            slot_ui::text::coverage_left(w, h, &layout, 0.0)
-        };
-        for (i, a) in cov.into_iter().enumerate() {
-            if a == 0 {
-                continue;
-            }
-            let (xx, yy) = (x + (i as u32 % w) as i32, y + (i as u32 / w) as i32);
-            if xx < 0 || yy < 0 || xx >= self.w as i32 || yy >= self.h as i32 {
-                continue;
-            }
-            let o = ((yy as u32 * self.w + xx as u32) * 4) as usize;
-            let a = a as u32;
-            for k in 0..3 {
-                self.rgba[o + k] =
-                    ((c[k] as u32 * a + self.rgba[o + k] as u32 * (255 - a)) / 255) as u8;
-            }
-        }
-    }
-
-    /// Box-filtered copy of `cover` into the square at (x, y) of side `side`.
-    fn cover(&mut self, x: i32, y: i32, side: u32, cover: Option<&Cover>, name: &str) {
-        let Some(c) = cover else {
-            self.rect(x, y, side as i32, side as i32, [0xff, 0xff, 0xff]);
-            self.text(
-                x + 12,
-                y,
-                side - 24,
-                side,
-                name,
-                side as f32 / 7.0,
-                true,
-                [0, 0, 0],
-            );
-            return;
-        };
-        for dy in 0..side {
-            let sy0 = dy * c.h / side;
-            let sy1 = ((dy + 1) * c.h / side).max(sy0 + 1).min(c.h);
-            for dx in 0..side {
-                let sx0 = dx * c.w / side;
-                let sx1 = ((dx + 1) * c.w / side).max(sx0 + 1).min(c.w);
-                let mut sum = [0u32; 3];
-                let mut n = 0;
-                for sy in sy0..sy1 {
-                    for sx in sx0..sx1 {
-                        let i = ((sy * c.w + sx) * 3) as usize;
-                        sum[0] += c.rgb[i] as u32;
-                        sum[1] += c.rgb[i + 1] as u32;
-                        sum[2] += c.rgb[i + 2] as u32;
-                        n += 1;
-                    }
-                }
-                let (px, py) = (x + dx as i32, y + dy as i32);
-                if px < 0 || py < 0 || px >= self.w as i32 || py >= self.h as i32 || n == 0 {
-                    continue;
-                }
-                let o = ((py as u32 * self.w + px as u32) * 4) as usize;
-                self.rgba[o..o + 4].copy_from_slice(&[
-                    (sum[0] / n) as u8,
-                    (sum[1] / n) as u8,
-                    (sum[2] / n) as u8,
-                    0xff,
-                ]);
-            }
-        }
-    }
-
-    fn triangle(&mut self, x: i32, y: i32, size: i32, c: [u8; 3]) {
-        for row in 0..size {
-            let half = if row < size / 2 { row } else { size - 1 - row };
-            self.rect(x, y + row, half + 1, 1, c);
-        }
-    }
-}
-
-fn clock(s: u64) -> String {
-    format!("{}:{:02}", s / 60, s % 60)
-}
-
-/// The whole music screen as one RGBA picture of `view.w` x `view.h`.
-pub fn render(view: &MusicView, cover: Option<&Cover>) -> Vec<u8> {
-    let (w, h) = (view.w.max(1), view.h.max(1));
-    let mut rgba = vec![0u8; (w * h * 4) as usize];
-    let mut img = Img {
-        rgba: &mut rgba,
-        w,
-        h,
-    };
-    img.rect(0, 0, w as i32, h as i32, BG);
-    let (wi, hi) = (w as i32, h as i32);
-    if view.albums == 0 {
-        img.text(20, hi / 2 - 60, w - 40, 50, "No music yet", 34.0, true, INK);
-        img.text(
-            20,
-            hi / 2,
-            w - 40,
-            40,
-            "Add albums at sp.local > Music",
-            22.0,
-            true,
-            DIM,
-        );
-        img.text(20, hi - 50, w - 40, 36, "B Back", 20.0, true, DIM);
-        return rgba;
-    }
-    let cover = cover.filter(|c| Some(&c.path) == view.cover.as_ref());
-    if !view.disc {
-        let side = (h as f32 * 0.56) as u32;
-        let x = (wi - side as i32) / 2;
-        let y = (hi as f32 * 0.07) as i32;
-        img.cover(x, y, side, cover, &view.name);
-        let ty = y + side as i32 + 14;
-        img.text(20, ty, w - 40, 50, &view.name, 34.0, true, INK);
-        let count = match view.tracks.len() {
-            1 => "1 track".to_string(),
-            n => format!("{n} tracks"),
-        };
-        img.text(
-            20,
-            ty + 48,
-            w - 40,
-            30,
-            &format!("{} of {}  ·  {count}", view.album + 1, view.albums),
-            20.0,
-            true,
-            DIM,
-        );
-        if view.albums > 1 {
-            let mid = y + side as i32 / 2;
-            for (ax, flip) in [(x - 44, true), (x + side as i32 + 24, false)] {
-                for row in 0..28 {
-                    let half = if row < 14 { row } else { 27 - row };
-                    let len = half + 1;
-                    let sx = if flip { ax + 14 - half } else { ax };
-                    img.rect(sx, mid - 14 + row, len, 1, DIM);
-                }
-            }
-        }
-        img.text(
-            20,
-            hi - 44,
-            w - 40,
-            34,
-            "A Play  ·  B Back",
-            20.0,
-            true,
-            DIM,
-        );
-        return rgba;
-    }
-
-    // Disc in: cover on the left, track list on the right, progress along the bottom.
-    let pad = 24;
-    let side = ((h as f32 * 0.42) as u32).min(w / 3);
-    img.cover(pad, pad + 8, side, cover, &view.name);
-    img.text(
-        pad,
-        pad + 16 + side as i32,
-        side,
-        40,
-        &view.name,
-        24.0,
-        true,
-        INK,
-    );
-    if let Some(p) = view.playing {
-        let state = if view.paused { "Paused" } else { "Playing" };
-        img.text(
-            pad,
-            pad + 56 + side as i32,
-            side,
-            30,
-            &format!("{state} {}/{}", p + 1, view.tracks.len()),
-            18.0,
-            true,
-            DIM,
-        );
-    }
-    let lx = pad * 2 + side as i32;
-    let lw = (wi - lx - pad).max(40) as u32;
-    let row_h = 40;
-    let list_top = pad;
-    let list_bottom = hi - 96;
-    let rows = ((list_bottom - list_top) / row_h).max(1) as usize;
-    let first = view
-        .highlight
-        .saturating_sub(rows / 2)
-        .min(view.tracks.len().saturating_sub(rows));
-    for (i, title) in view.tracks.iter().enumerate().skip(first).take(rows) {
-        let y = list_top + (i - first) as i32 * row_h;
-        let lit = i == view.highlight;
-        if lit {
-            img.rect(lx, y, lw as i32, row_h - 4, BAR);
-        }
-        let ink = if lit || Some(i) == view.playing {
-            INK
-        } else {
-            DIM
-        };
-        if Some(i) == view.playing {
-            img.triangle(lx + 10, y + (row_h - 4) / 2 - 8, 16, INK);
-        } else {
-            img.text(
-                lx,
-                y,
-                34,
-                (row_h - 4) as u32,
-                &format!("{}", i + 1),
-                18.0,
-                true,
-                ink,
-            );
-        }
-        img.text(
-            lx + 40,
-            y,
-            lw.saturating_sub(48),
-            (row_h - 4) as u32,
-            title,
-            22.0,
-            false,
-            ink,
-        );
-    }
-    // Progress.
-    let by = hi - 84;
-    img.rect(pad, by, wi - 2 * pad, 6, BAR);
-    if let (Some(total), Some(_)) = (view.total_s.filter(|t| *t > 0), view.playing) {
-        let done = ((wi - 2 * pad) as u64 * view.elapsed_s.min(total) / total) as i32;
-        img.rect(pad, by, done, 6, INK);
-    }
-    if view.playing.is_some() {
-        let t = match view.total_s {
-            Some(total) => format!("{} / {}", clock(view.elapsed_s), clock(total)),
-            None => clock(view.elapsed_s),
-        };
-        img.text(pad, by + 10, 200, 30, &t, 18.0, false, DIM);
-    }
-    img.text(
-        20,
-        hi - 44,
-        w - 40,
-        34,
-        "Up/Down Pick  ·  A Pause  ·  B Eject",
-        20.0,
-        true,
-        DIM,
-    );
-    rgba
 }

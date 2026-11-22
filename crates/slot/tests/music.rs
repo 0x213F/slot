@@ -1,4 +1,4 @@
-use slot::music::{numbered, render, scan, split_name, MusicView};
+use slot::music::{numbered, scan, split_name};
 use std::fs;
 use std::path::Path;
 
@@ -51,40 +51,63 @@ fn scan_lists_albums_tracks_in_order_and_covers() {
 }
 
 #[test]
-fn renders_both_screens() {
-    let mut view = MusicView {
-        w: 640,
-        h: 480,
-        albums: 3,
-        album: 1,
-        name: "Demos".into(),
-        cover: None,
-        tracks: vec!["710".into(), "Back Together".into(), "Happy Thing".into()],
-        disc: false,
-        highlight: 0,
-        playing: None,
-        paused: false,
-        elapsed_s: 0,
-        total_s: None,
-    };
-    let shelf = render(&view, None);
-    assert_eq!(shelf.len(), 640 * 480 * 4);
-    view.disc = true;
-    view.playing = Some(1);
-    view.highlight = 2;
-    view.elapsed_s = 61;
-    view.total_s = Some(200);
-    let disc = render(&view, None);
-    assert_ne!(shelf, disc);
-    // The cover placeholder is white, the background is dark.
-    assert!(disc.chunks(4).any(|p| p[..3] == [0xff, 0xff, 0xff]));
-    if let Ok(dir) = std::env::var("MUSIC_PREVIEW_DIR") {
-        for (name, px) in [("albums.png", &shelf), ("disc.png", &disc)] {
-            let f = fs::File::create(Path::new(&dir).join(name)).unwrap();
-            let mut e = png::Encoder::new(f, 640, 480);
-            e.set_color(png::ColorType::Rgba);
-            e.write_header().unwrap().write_image_data(px).unwrap();
-        }
+fn draws_the_album_pictures() {
+    use slot::music_art::{self as art, decode_png, parts, PanelView};
+    let white = art::cover_square(None, "Demos", 200);
+    assert_eq!((white.w, white.h), (200, 200));
+    assert_eq!(
+        &white.px[..4],
+        &[255, 255, 255, 255],
+        "plain cover is white"
+    );
+    assert!(
+        white.px.chunks(4).any(|p| p[0] < 60),
+        "with the title in black"
+    );
+    let disc = art::disc(&decode_png(parts::DISC_BASE), &white);
+    assert_eq!(disc.w, art::DISC_PX);
+    let c = (disc.w / 2) as usize;
+    let at = |x: usize, y: usize| &disc.px[(y * disc.w as usize + x) * 4..][..4];
+    assert_eq!(at(c, c)[3], 0, "the centre hole is see-through");
+    assert_eq!(at(0, 0)[3], 0, "outside the disc is see-through");
+    assert!(
+        at(c + 70, c)[..3].iter().all(|v| *v > 200),
+        "the label ring carries the white cover"
+    );
+    let page = art::booklet(
+        &white,
+        "Demos",
+        Some("Nathan Band"),
+        &["710".into(), "Back Together".into()],
+    );
+    assert_eq!((page.w, page.h), (200, 200));
+    let panel = art::panel(
+        &PanelView {
+            title: "Demos".into(),
+            artist: Some("Nathan Band".into()),
+            tracks: vec!["710".into(), "Back Together".into(), "Happy Thing".into()],
+            durations: vec![Some(201), Some(185), None],
+            highlight: 2,
+            playing: Some(1),
+            paused: false,
+            elapsed_s: 61,
+            total_s: Some(185),
+        },
+        356,
+        422,
+    );
+    assert_eq!((panel.w, panel.h), (356, 422));
+    assert!(
+        panel.px.chunks(4).any(|p| p[..3] == [0xff, 0x7a, 0xaa]),
+        "the playing row is in the accent colour"
+    );
+    for bytes in [
+        parts::CASE_FRAME,
+        parts::OPEN_CASE,
+        parts::SLOT_BACK,
+        parts::MUSIC_TAB,
+    ] {
+        assert!(decode_png(bytes).w > 1);
     }
 }
 

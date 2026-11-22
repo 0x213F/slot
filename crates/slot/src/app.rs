@@ -25,7 +25,9 @@ use slot_ui::{
 use crate::audio::Sfx;
 
 mod music_ui;
-pub use music_ui::{MusicCmd, CHOOSE_MS as MUSIC_CHOOSE_MS};
+pub use music_ui::{
+    AlbumFaces, MusicCmd, MusicFaces, MusicState, MusicWants, PartFaces, Stage as MusicStage, CHOOSE_MS as MUSIC_CHOOSE_MS,
+};
 use crate::core_picker::{Chip, CorePicker, Outcome, Press};
 use crate::link_kind::{link_carried, link_dual, link_kind, serial_option, LinkKind};
 use crate::link_radio::{radio_jobs, LinkRole, RadioJob, RadioJobs};
@@ -6372,7 +6374,7 @@ impl App {
             self.shelf_named = Some(self.now());
         }
         self.timers();
-        self.tick_music();
+        self.tick_music(dt);
         self.poll_link();
         let now = self.now();
         self.tick_move(now);

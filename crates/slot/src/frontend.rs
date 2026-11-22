@@ -2519,30 +2519,126 @@ fn sync_update(app: &mut App, compositor: &mut Compositor, state: &mut UpdateTex
     app.set_update_faces(faces);
 }
 
+type AlbumKey = (String, Option<std::path::PathBuf>, Option<String>, Vec<String>);
+
+/// Josh's build: the Music screen's textures (see music_art.rs and app/music_ui.rs).
 #[derive(Default)]
 struct MusicFace {
-    tex: Option<TexId>,
-    shown: Option<crate::music::MusicView>,
-    cover: Option<crate::music::Cover>,
-    cover_tried: Option<std::path::PathBuf>,
+    parts: Option<crate::app::PartFaces>,
+    legends: Option<crate::music_art::Legends>,
+    bases: Option<(crate::music_art::Rgba, crate::music_art::Rgba)>,
+    albums: Option<Vec<AlbumKey>>,
+    album_tex: Vec<[Option<TexId>; 5]>,
+    album_faces: Vec<crate::app::AlbumFaces>,
+    caption: Option<(String, Option<String>, u32)>,
+    caption_tex: Option<TexId>,
+    caption_face: Option<(TexId, u32, u32)>,
+    panel: Option<crate::music_art::PanelView>,
+    panel_tex: Option<TexId>,
+    panel_face: Option<(TexId, u32, u32)>,
+    hints: Option<(bool, u32)>,
+    hints_tex: Option<TexId>,
+    hints_face: Option<(TexId, u32, u32)>,
+    empty_face: Option<(TexId, u32, u32)>,
+    pushed: bool,
 }
 
 fn sync_music(app: &mut App, compositor: &mut Compositor, state: &mut MusicFace) {
-    let Some(view) = app.music_view() else {
-        state.shown = None;
+    use crate::music_art::{self as art, decode_png, parts};
+    let Some(want) = app.music_wants() else {
+        state.pushed = false;
         return;
     };
-    if state.shown.as_ref() == Some(&view) && app.music_face().is_some() {
-        return;
+    let mut changed = !state.pushed || app.music_faces().is_none_or(|f| f.parts.is_none());
+    if state.parts.is_none() {
+        let mut up = |bytes: &[u8]| {
+            let img = decode_png(bytes);
+            (compositor.create_texture(img.w, img.h, &img.px), img.w, img.h)
+        };
+        let tab = up(parts::MUSIC_TAB);
+        state.parts = Some(crate::app::PartFaces {
+            case_frame: up(parts::CASE_FRAME).0,
+            case_glare: up(parts::CASE_GLARE).0,
+            case_shade: up(parts::CASE_SHADE).0,
+            case_edge: up(parts::CASE_EDGE).0,
+            case_shadow: up(parts::CASE_SHADOW).0,
+            open_case: up(parts::OPEN_CASE).0,
+            disc_shadow: up(parts::DISC_SHADOW).0,
+            slot_back: up(parts::SLOT_BACK).0,
+            slot_front: up(parts::SLOT_FRONT).0,
+            slot_back_lit: up(parts::SLOT_BACK_LIT).0,
+            slot_front_lit: up(parts::SLOT_FRONT_LIT).0,
+            tab,
+        });
+        let empty = art::empty_note(want.w);
+        state.empty_face = Some((compositor.create_texture(empty.w, empty.h, &empty.px), empty.w, empty.h));
+        state.legends = Some(art::Legends::load());
+        state.bases = Some((decode_png(parts::DISC_BASE), decode_png(parts::DISC_BASE_SPINDLE)));
+        changed = true;
     }
-    if view.cover != state.cover_tried {
-        state.cover_tried = view.cover.clone();
-        state.cover = view.cover.as_deref().and_then(crate::music::load_cover);
+    if state.albums.as_ref() != Some(&want.albums) {
+        let (base, spindle) = state.bases.as_ref().expect("disc bases load with the parts");
+        state.album_faces.clear();
+        for (i, (name, cover, artist, tracks)) in want.albums.iter().enumerate() {
+            if state.album_tex.len() <= i {
+                state.album_tex.push([None; 5]);
+            }
+            let decoded = cover.as_deref().and_then(crate::music::load_cover);
+            let square = art::cover_square(decoded.as_ref(), name, 200);
+            let disc = art::disc(base, &square);
+            let disc_spindle = art::disc(spindle, &square);
+            let page = art::booklet(&square, name, artist.as_deref(), tracks);
+            let tiny = art::tiny(&square);
+            let [t0, t1, t2, t3, t4] = &mut state.album_tex[i];
+            state.album_faces.push(crate::app::AlbumFaces {
+                cover: upload_rgba(compositor, t0, square.w, square.h, &square.px),
+                disc: upload_rgba(compositor, t1, disc.w, disc.h, &disc.px),
+                disc_spindle: upload_rgba(compositor, t2, disc_spindle.w, disc_spindle.h, &disc_spindle.px),
+                page: upload_rgba(compositor, t3, page.w, page.h, &page.px),
+                tiny: upload_rgba(compositor, t4, tiny.w, tiny.h, &tiny.px),
+            });
+        }
+        state.albums = Some(want.albums.clone());
+        changed = true;
     }
-    let rgba = crate::music::render(&view, state.cover.as_ref());
-    let id = upload_rgba(compositor, &mut state.tex, view.w, view.h, &rgba);
-    app.set_music_face((id, view.w, view.h));
-    state.shown = Some(view);
+    let caption = want.caption.clone().map(|(t, a)| (t, a, want.w));
+    if state.caption != caption {
+        state.caption_face = caption.as_ref().map(|(t, a, w)| {
+            let img = art::caption(*w, t, a.as_deref());
+            (upload_rgba(compositor, &mut state.caption_tex, img.w, img.h, &img.px), img.w, img.h)
+        });
+        state.caption = caption;
+        changed = true;
+    }
+    if want.panel.is_some() && state.panel != want.panel {
+        if let Some(v) = &want.panel {
+            let w = (want.w as f32 - art::PANEL_X).max(1.0) as u32;
+            let h = slot_ui::band_y(slot_gfx::Canvas { w: want.w as f32, h: want.h as f32 }) as u32;
+            let img = art::panel(v, w, h);
+            state.panel_face = Some((upload_rgba(compositor, &mut state.panel_tex, img.w, img.h, &img.px), img.w, img.h));
+        }
+        state.panel = want.panel.clone();
+        changed = true;
+    }
+    if state.hints != Some((want.paused, want.w)) {
+        if let Some(l) = &state.legends {
+            let img = art::player_hints(want.w, l, want.paused);
+            state.hints_face = Some((upload_rgba(compositor, &mut state.hints_tex, img.w, img.h, &img.px), img.w, img.h));
+        }
+        state.hints = Some((want.paused, want.w));
+        changed = true;
+    }
+    if changed {
+        app.set_music_faces(crate::app::MusicFaces {
+            parts: state.parts,
+            albums: state.album_faces.clone(),
+            caption: state.caption_face,
+            panel: state.panel_face,
+            hints: state.hints_face,
+            empty: state.empty_face,
+        });
+        state.pushed = true;
+    }
 }
 
 fn sync_about(app: &mut App, compositor: &mut Compositor, state: &mut AboutFace) {
